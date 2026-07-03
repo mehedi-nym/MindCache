@@ -41,6 +41,4 @@ export type Theme = {
   name: string;
   intent: string;
   accent: string;
-  coverClass: string;
-  pageClass: string;
 };
