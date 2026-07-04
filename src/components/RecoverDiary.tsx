@@ -1,8 +1,9 @@
-import { motion } from 'framer-motion';
-import { KeyRound } from 'lucide-react';
+import { motion, type Variants } from 'framer-motion';
+import { KeyRound, ShieldCheck, HelpCircle, ArrowLeft, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { hashSecret, randomSalt, unwrapDiaryDataKey, wrapDiaryDataKey } from '../crypto';
 import { saveDiary } from '../db';
+import { themes } from '../data';
 import type { DiaryRecord } from '../types';
 
 type RecoverDiaryProps = {
@@ -11,22 +12,43 @@ type RecoverDiaryProps = {
   onRecovered: (diary: DiaryRecord) => void;
 };
 
+const sceneVariants: Variants = {
+  hidden: { opacity: 0, scale: 1.05 },
+  visible: {
+    opacity: 1,
+    scale: 1,
+    transition: { duration: 1.0, ease: [0.16, 1, 0.3, 1], staggerChildren: 0.12 },
+  },
+  exit: { opacity: 0, scale: 0.95, transition: { duration: 0.5 } },
+};
+const elementVariants: Variants = {
+  hidden: { opacity: 0, y: 15 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: [0.25, 0.1, 0.25, 1] } },
+};
+
 export function RecoverDiary({ diary, onCancel, onRecovered }: RecoverDiaryProps) {
   const [answer, setAnswer] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const theme = themes.find((item) => item.id === diary.themeId) ?? themes[0];
 
   const recover = async () => {
+    setBusy(true);
+    setError('');
     const answerHash = await hashSecret(answer.trim().toLowerCase(), diary.recoverySalt);
     if (answerHash !== diary.recoveryHash) {
+      setBusy(false);
       setError('Recovery answer did not match.');
       return;
     }
     if (newPassword.length < 8) {
+      setBusy(false);
       setError('New password must be at least 8 characters.');
       return;
     }
     if (!diary.dataKeyWrappedByRecovery || !diary.recoveryWrapIv) {
+      setBusy(false);
       setError('This older local diary cannot safely reset without its original password.');
       return;
     }
@@ -51,48 +73,130 @@ export function RecoverDiary({ diary, onCancel, onRecovered }: RecoverDiaryProps
   };
 
   return (
-    <motion.section className="mx-auto max-w-2xl px-4 py-10 sm:px-6 lg:px-10" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-      <div className="mc-panel p-8">
-        <p className="mc-eyebrow">
-          <KeyRound size={16} /> Recovery
-        </p>
-        <h1 className="mt-4 text-3xl font-semibold text-stone-950">Reset password</h1>
-        <p className="mt-4 max-w-xl text-sm leading-7 text-stone-600">Answer this local recovery question to set a new password for {diary.name}.</p>
+    <motion.section
+      className="fixed inset-0 h-[100dvh] w-full overflow-hidden bg-[#fbfaf6] text-stone-900 select-none"
+      initial="hidden"
+      animate="visible"
+      exit="exit"
+      variants={sceneVariants}
+    >
+      <div className="absolute inset-0 bg-[url('/img/desk-surface.jpg')] bg-cover bg-no-repeat opacity-60 pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_20%,transparent_0%,rgba(41,37,36,0.3)_100%)] pointer-events-none" />
 
-        <div className="mt-8 grid gap-5">
-          <label className="grid gap-3 text-sm font-medium text-stone-800">
-            {diary.question}
-            <input
-              value={answer}
-              onChange={(event) => setAnswer(event.target.value)}
-              className="mc-input"
-            />
-          </label>
-          <label className="grid gap-3 text-sm font-medium text-stone-800">
-            New password
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-              className="mc-input"
-            />
-          </label>
-        </div>
+      <div
+        className="relative z-10 mx-auto grid h-full w-full max-w-5xl grid-rows-[auto_1fr_auto]
+                   gap-[clamp(0.75rem,2vh,1.5rem)] px-5 sm:px-6 md:px-10
+                   py-[clamp(0.75rem,2.5vh,2rem)]"
+      >
+        {/* --- HEADER --- */}
+        <motion.header variants={elementVariants} className="flex items-center gap-4">
+          <div className="shrink-0 rounded-full border-4 border-[#e9e3d9] bg-white p-[clamp(0.5rem,1.4vh,0.75rem)] shadow-[inset_0_2px_4px_rgba(0,0,0,0.05),0_10px_20px_rgba(0,0,0,0.1)]">
+            <KeyRound size={22} className="stroke-[1.5] text-stone-700" />
+          </div>
+          <div className="space-y-1">
+            <span className="font-mono text-xs uppercase tracking-[0.3em] text-stone-500">MINDCACHE GATE // LOCAL RECOVERY</span>
+            <h1 className="text-[clamp(1.25rem,2.6vh,1.9rem)] font-light leading-tight tracking-tight text-stone-950">
+              Prove it's <span className="font-serif italic text-stone-600">still you</span>, and set a new word.
+            </h1>
+          </div>
+        </motion.header>
 
-        <p className="mt-6 border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-stone-700">
-          Recovery re-wraps the same local diary key with your new password, so existing encrypted pages remain readable.
-        </p>
+        {/* --- MIDDLE --- */}
+        <motion.div variants={elementVariants} className="min-h-0 overflow-y-auto pr-1">
+          <div className="grid h-full items-center gap-[clamp(1.25rem,3vh,2.5rem)] lg:grid-cols-[minmax(0,1fr)_1.3fr] lg:gap-14">
+            {/* LEFT: the book, shown ajar / re-keying to signal "in recovery" */}
+            <div className="mx-auto w-full max-w-[clamp(11rem,26vh,17rem)] lg:mx-0">
+              <div
+                className="relative flex h-[clamp(14rem,38vh,22rem)] w-full flex-col justify-between overflow-hidden rounded-l-md rounded-r-xl border-2 border-dashed border-white/40 p-[clamp(1rem,2.2vh,1.5rem)] text-white shadow-xl"
+                style={{ backgroundColor: theme.accent }}
+              >
+                <div className="flex items-start justify-between">
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-white/70">{theme.name} pattern</span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/15">
+                    <KeyRound size={14} className="stroke-[1.5]" />
+                  </span>
+                </div>
+                <div className="mt-auto space-y-1">
+                  <strong className="block truncate text-[clamp(1.1rem,2.6vh,1.75rem)] font-normal tracking-tight">{diary.name}</strong>
+                  <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.25em] text-white/70">
+                    <ShieldAlert size={11} /> re-keying in progress
+                  </span>
+                </div>
+                <KeyRound size={64} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.08]" />
+              </div>
+            </div>
 
-        {error && <p className="mt-4 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+            {/* RIGHT: aged-paper recovery form */}
+            <div className="relative space-y-5 border border-stone-950/5 bg-white/70 p-5 shadow-inner sm:p-6">
+              <div className="absolute inset-y-5 left-6 w-[2px] border-l border-dashed bg-stone-950/10" />
+              <div className="space-y-5 pl-8">
+                <p className="font-serif text-sm italic leading-relaxed text-stone-600">
+                  Answer this local recovery question to set a new password for {diary.name}.
+                </p>
 
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
-          <button className="mc-button" onClick={onCancel}>
-            Cancel
+                <label className="grid gap-2">
+                  <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
+                    <HelpCircle size={12} /> {diary.question}
+                  </span>
+                  <input
+                    autoFocus
+                    value={answer}
+                    onChange={(event) => setAnswer(event.target.value)}
+                    className="w-full border-b border-stone-950/15 bg-transparent py-2 font-serif text-base text-stone-900 outline-none transition-colors focus:border-stone-950"
+                  />
+                </label>
+
+                <label className="grid gap-2">
+                  <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
+                    <KeyRound size={12} /> New password
+                  </span>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    placeholder="At least 8 characters"
+                    className="w-full border-b border-stone-950/15 bg-transparent py-2 font-serif text-base text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-950"
+                  />
+                </label>
+
+                <p className="flex items-start gap-2 border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-stone-700">
+                  <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-600" />
+                  Recovery re-wraps the same local diary key with your new password, so existing encrypted pages remain readable.
+                </p>
+
+                {error && (
+                  <p className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{error}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* --- FOOTER --- */}
+        <motion.footer
+          variants={elementVariants}
+          className="flex shrink-0 flex-col-reverse gap-3 border-t border-stone-950/5 pt-[clamp(0.6rem,1.6vh,1.25rem)] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <button
+            type="button"
+            onClick={onCancel}
+            className="flex items-center justify-center gap-2 rounded border border-stone-950/15 bg-white/70 px-5 py-2.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-950/40 hover:bg-white sm:justify-start"
+          >
+            <ArrowLeft size={16} className="stroke-[1.5]" /> Cancel
           </button>
-          <button className="mc-primary" onClick={recover}>
-            Change password
-          </button>
-        </div>
+
+          <motion.button
+            type="button"
+            onClick={recover}
+            disabled={busy}
+            whileHover={{ scale: busy ? 1 : 1.02 }}
+            whileTap={{ scale: busy ? 1 : 0.98 }}
+            className="flex items-center justify-center gap-2 rounded-r-xl rounded-l-md border-2 border-stone-950/10 bg-[#3c3732] px-6 py-2.5 text-sm font-normal text-stone-50 shadow-xl transition-opacity disabled:cursor-progress disabled:opacity-70"
+          >
+            <ShieldCheck size={16} className="stroke-[1.5]" />
+            {busy ? 'Verifying…' : 'Change password'}
+          </motion.button>
+        </motion.footer>
       </div>
     </motion.section>
   );

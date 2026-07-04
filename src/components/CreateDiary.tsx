@@ -1,10 +1,17 @@
 import { motion, type Variants } from 'framer-motion';
-import { Lock, Sparkles, Feather, ShieldCheck, KeyRound, HelpCircle } from 'lucide-react';
-import { useState } from 'react';
+import { Lock, Sparkles, Feather, ShieldCheck, KeyRound, HelpCircle, Star, LayoutGrid, ChevronDown } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { createDiaryDataKey, hashSecret, randomId, randomSalt, wrapDiaryDataKey } from '../crypto';
 import { saveDiary } from '../db';
-import { themes } from '../data';
-import type { DiaryRecord, ThemeId } from '../types';
+import {
+  coverBackground,
+  coverPatternOverlay,
+  getFavoriteThemeIds,
+  themeCategories,
+  themes,
+  toggleFavoriteThemeId,
+} from '../data';
+import type { DiaryRecord, ThemeCategory, ThemeId } from '../types';
 
 type CreateDiaryProps = {
   onCancel: () => void;
@@ -25,14 +32,31 @@ const elementVariants: Variants = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: [0.25, 0.1, 0.25, 1] } },
 };
 
+// Height of the sticky Topbar (min-h-16 = 4rem). The scene sits below it instead of under it.
+const TOPBAR_OFFSET = '4rem';
+
+// Fixed recovery question bank — kept as a closed list so the exact wording
+// used to hash the answer never drifts between creation and recovery.
+const RECOVERY_QUESTIONS = [
+  'What place always makes you feel safe?',
+  'What was the name of your first pet?',
+  'What is a memory you never want to forget?',
+  'Who is someone you trust completely?',
+  'What song takes you back to a specific moment?',
+  'What is your favorite comfort food?',
+];
+
 export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  const [question, setQuestion] = useState('What place always makes you feel safe?');
+  const [question, setQuestion] = useState(RECOVERY_QUESTIONS[0]);
   const [answer, setAnswer] = useState('');
   const [themeId, setThemeId] = useState<ThemeId>('classic');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [category, setCategory] = useState<ThemeCategory | 'all'>('all');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [favorites, setFavorites] = useState<string[]>(() => getFavoriteThemeIds());
 
   const create = async () => {
     if (name.trim().length < 2 || password.length < 8 || answer.trim().length < 2) {
@@ -68,17 +92,30 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
     onCreated(diary, dataKey);
   };
 
+  const toggleFavorite = (id: string, event: React.MouseEvent) => {
+    event.stopPropagation();
+    setFavorites(toggleFavoriteThemeId(id));
+  };
+
+  const visibleThemes = useMemo(() => {
+    return themes.filter((theme) => {
+      if (favoritesOnly && !favorites.includes(theme.id)) return false;
+      if (category !== 'all' && theme.category !== category) return false;
+      return true;
+    });
+  }, [category, favoritesOnly, favorites]);
+
   const selectedTheme = themes.find((t) => t.id === themeId) ?? themes[0];
 
   return (
     <motion.section
-      className="fixed inset-0 h-[100dvh] w-full overflow-hidden bg-[#fbfaf6] text-stone-900 select-none"
+      className="fixed inset-x-0 bottom-0 w-full overflow-hidden bg-[#fbfaf6] text-stone-900 select-none"
+      style={{ top: TOPBAR_OFFSET, height: `calc(100dvh - ${TOPBAR_OFFSET})` }}
       initial="hidden"
       animate="visible"
       exit="exit"
       variants={sceneVariants}
     >
-      {/* Same desk texture + lighting as the home scene, for continuity */}
       <div className="absolute inset-0 bg-[url('/img/desk-surface.jpg')] bg-cover bg-no-repeat opacity-60 pointer-events-none" />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_15%,transparent_0%,rgba(41,37,36,0.3)_100%)] pointer-events-none" />
 
@@ -87,7 +124,7 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
                    gap-[clamp(0.75rem,2vh,1.5rem)] px-5 sm:px-6 md:px-10
                    py-[clamp(0.75rem,2.5vh,2rem)]"
       >
-        {/* --- HEADER: brass plaque, matches home --- */}
+        {/* --- HEADER --- */}
         <motion.header variants={elementVariants} className="flex items-center gap-4">
           <div className="shrink-0 rounded-full border-4 border-[#e9e3d9] bg-white p-[clamp(0.5rem,1.4vh,0.75rem)] shadow-[inset_0_2px_4px_rgba(0,0,0,0.05),0_10px_20px_rgba(0,0,0,0.1)]">
             <ShieldCheck size={22} className="stroke-[1.5] text-stone-700" />
@@ -102,49 +139,120 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
           </div>
         </motion.header>
 
-        {/* --- MIDDLE: scrollable panel so the whole scene never overflows --- */}
-        <motion.div
-          variants={elementVariants}
-          className="min-h-0 overflow-y-auto pr-1"
-        >
-          <div className="grid gap-[clamp(1rem,2.5vh,1.75rem)] lg:grid-cols-[1.1fr_1fr] lg:items-start lg:gap-10">
-            {/* LEFT: theme selection, presented as leather swatches */}
+        {/* --- MIDDLE --- */}
+        <motion.div variants={elementVariants} className="min-h-0 overflow-y-auto pr-1">
+          <div className="grid gap-[clamp(1rem,2.5vh,1.75rem)] lg:grid-cols-[1.3fr_1fr] lg:items-start lg:gap-10">
+            {/* LEFT: theme selection as actual book spines on a shelf */}
             <div className="space-y-3">
-              <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-stone-400">Choose a cover pattern</p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {themes.map((theme) => {
-                  const active = themeId === theme.id;
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.25em] text-stone-400">
+                  <LayoutGrid size={12} /> Choose a cover
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setFavoritesOnly((current) => !current)}
+                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] uppercase tracking-widest transition-colors ${
+                    favoritesOnly
+                      ? 'border-amber-300 bg-amber-50 text-amber-700'
+                      : 'border-stone-950/10 text-stone-500 hover:border-stone-950/30 hover:text-stone-800'
+                  }`}
+                >
+                  <Star size={11} className={favoritesOnly ? 'fill-amber-500 text-amber-500' : ''} />
+                  Favorites
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {themeCategories.map((cat) => {
+                  const active = category === cat.id;
                   return (
                     <button
-                      key={theme.id}
+                      key={cat.id}
                       type="button"
-                      onClick={() => setThemeId(theme.id)}
-                      className={`group relative overflow-hidden rounded border p-4 text-left transition-all duration-200 ${
+                      onClick={() => setCategory(cat.id)}
+                      className={`rounded-full border px-3 py-1 font-mono text-[10px] uppercase tracking-widest transition-colors ${
                         active
-                          ? 'border-stone-950 bg-[#3c3732] text-white shadow-lg'
-                          : 'border-stone-950/10 bg-[#fffdf8] text-stone-900 hover:border-stone-950/40 hover:shadow'
+                          ? 'border-stone-950 bg-stone-950 text-white'
+                          : 'border-stone-950/10 text-stone-500 hover:border-stone-950/30 hover:text-stone-800'
                       }`}
                     >
-                      <div
-                        className="mb-3 h-14 rounded-sm border border-stone-950/10"
-                        style={{ backgroundColor: theme.accent }}
-                      />
-                      <strong className="block text-[15px] font-normal tracking-tight">{theme.name}</strong>
-                      <small className={`mt-1 block text-xs ${active ? 'text-stone-300' : 'text-stone-500'}`}>
-                        {theme.intent}
-                      </small>
-                      {active && (
-                        <span className="absolute right-3 top-3 text-[9px] font-mono uppercase tracking-widest text-stone-300">
-                          selected
-                        </span>
-                      )}
+                      {cat.label}
                     </button>
                   );
                 })}
               </div>
+
+              {visibleThemes.length ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {visibleThemes.map((theme) => {
+                    const active = themeId === theme.id;
+                    const isFavorite = favorites.includes(theme.id);
+                    const textClass = theme.textColor === 'dark' ? 'text-stone-900' : 'text-white';
+                    return (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        onClick={() => setThemeId(theme.id)}
+                        className={`group relative flex flex-col items-center gap-2 rounded p-2 transition-all duration-200 ${
+                          active ? 'bg-white shadow-md ring-2 ring-stone-950' : 'hover:bg-white/60'
+                        }`}
+                      >
+                        {/* The book spine itself */}
+                        <div
+                          className={`relative flex aspect-[3/4] w-full flex-col justify-between overflow-hidden rounded-l-[3px] rounded-r-lg border-2 border-black/10 p-2.5 shadow-md ${textClass}`}
+                          style={{ background: coverBackground(theme) }}
+                        >
+                          {/* spine edge shading */}
+                          <div className="pointer-events-none absolute inset-y-0 left-0 w-2 bg-black/15" />
+                          <div
+                            className="pointer-events-none absolute inset-0"
+                            style={{ backgroundImage: coverPatternOverlay(theme.pattern) }}
+                          />
+
+                          <div className="relative flex items-start justify-between">
+                            <span className="rounded bg-black/15 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-widest opacity-90">
+                              {theme.category}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(event) => toggleFavorite(theme.id, event)}
+                              title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                              className="relative rounded-full p-0.5 transition-colors hover:bg-black/15"
+                            >
+                              <Star size={13} className={isFavorite ? 'fill-amber-400 text-amber-400' : 'opacity-70'} />
+                            </button>
+                          </div>
+
+                          <Feather size={28} className="pointer-events-none relative self-end opacity-[0.15]" />
+
+                          {active && (
+                            <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-stone-950/85 px-2 py-0.5 font-mono text-[8px] uppercase tracking-widest text-white">
+                              selected
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="w-full px-0.5 text-center">
+                          <strong className="block truncate text-[12px] font-normal leading-tight tracking-tight text-stone-900">
+                            {theme.name}
+                          </strong>
+                          <small className="mt-0.5 block truncate text-[10px] text-stone-500">{theme.intent}</small>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded border border-dashed border-stone-950/15 bg-white/50 p-6 text-center">
+                  <Star size={18} className="mx-auto mb-2 text-stone-300" />
+                  <p className="font-serif text-sm italic text-stone-500">
+                    No favorite covers yet — star a few to see them here.
+                  </p>
+                </div>
+              )}
             </div>
 
-            {/* RIGHT: the form, styled like a typewritten card on aged paper */}
+            {/* RIGHT: the form */}
             <div className="relative space-y-4 border border-stone-950/5 bg-white/70 p-5 shadow-inner sm:p-6">
               <div className="absolute inset-y-5 left-6 w-[2px] border-l border-dashed bg-stone-950/10" />
               <div className="space-y-4 pl-8">
@@ -173,15 +281,25 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
                   />
                 </label>
 
+                {/* Recovery question — fixed preset list, not free text */}
                 <label className="grid gap-2">
                   <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
                     <HelpCircle size={12} /> Recovery question
                   </span>
-                  <input
-                    value={question}
-                    onChange={(event) => setQuestion(event.target.value)}
-                    className="w-full border-b border-stone-950/15 bg-transparent py-2 font-serif text-base italic text-stone-700 outline-none transition-colors focus:border-stone-950"
-                  />
+                  <div className="relative">
+                    <select
+                      value={question}
+                      onChange={(event) => setQuestion(event.target.value)}
+                      className="w-full appearance-none border-b border-stone-950/15 bg-transparent py-2 pr-6 font-serif text-base italic text-stone-700 outline-none transition-colors focus:border-stone-950"
+                    >
+                      {RECOVERY_QUESTIONS.map((q) => (
+                        <option key={q} value={q}>
+                          {q}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={14} className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 text-stone-400" />
+                  </div>
                 </label>
 
                 <label className="grid gap-2">
@@ -206,17 +324,17 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
           </div>
         </motion.div>
 
-        {/* --- FOOTER: preview chip + actions, pinned like the home footer --- */}
+        {/* --- FOOTER --- */}
         <motion.footer
           variants={elementVariants}
           className="flex shrink-0 flex-col gap-4 border-t border-stone-950/5 pt-[clamp(0.6rem,1.6vh,1.25rem)] sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-center gap-3 self-start rounded-full border border-stone-950/5 bg-white px-3 py-1.5 text-[11px] font-mono text-stone-500 shadow-inner">
             <span
-              className="h-3 w-3 rounded-full border border-stone-950/10"
-              style={{ backgroundColor: selectedTheme.accent }}
+              className="h-3 w-3 shrink-0 rounded-full border border-stone-950/10"
+              style={{ background: coverBackground(selectedTheme) }}
             />
-            <span className="uppercase tracking-widest">{selectedTheme.name} pattern selected</span>
+            <span className="uppercase tracking-widest">{selectedTheme.name} selected</span>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row">

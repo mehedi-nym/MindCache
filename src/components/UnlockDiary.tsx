@@ -2,7 +2,7 @@ import { motion, type Variants } from 'framer-motion';
 import { KeyRound, Lock, ShieldCheck, ArrowLeft, HelpCircle } from 'lucide-react';
 import { useState } from 'react';
 import { deriveDiaryKey, hashSecret, unwrapDiaryDataKey } from '../crypto';
-import { themes } from '../data';
+import { coverBackground, coverPatternOverlay, themes } from '../data';
 import type { DiaryRecord } from '../types';
 
 type UnlockDiaryProps = {
@@ -27,11 +27,16 @@ const elementVariants: Variants = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: [0.25, 0.1, 0.25, 1] } },
 };
 
+// Height of the sticky Topbar (min-h-16 = 4rem). The scene sits below it instead of under it.
+const TOPBAR_OFFSET = '4rem';
+
 export function UnlockDiary({ diary, notice, onBack, onRecover, onUnlocked }: UnlockDiaryProps) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const theme = themes.find((item) => item.id === diary.themeId) ?? themes[0];
+  const textClass = theme.textColor === 'dark' ? 'text-stone-900' : 'text-white';
+  const mutedTextClass = theme.textColor === 'dark' ? 'text-stone-700/70' : 'text-white/70';
 
   const unlock = async () => {
     setBusy(true);
@@ -51,7 +56,8 @@ export function UnlockDiary({ diary, notice, onBack, onRecover, onUnlocked }: Un
 
   return (
     <motion.section
-      className="fixed inset-0 h-[100dvh] w-full overflow-hidden bg-[#fbfaf6] text-stone-900 select-none"
+      className="fixed inset-x-0 bottom-0 w-full overflow-hidden bg-[#fbfaf6] text-stone-900 select-none"
+      style={{ top: TOPBAR_OFFSET, height: `calc(100dvh - ${TOPBAR_OFFSET})` }}
       initial="hidden"
       animate="visible"
       exit="exit"
@@ -81,23 +87,34 @@ export function UnlockDiary({ diary, notice, onBack, onRecover, onUnlocked }: Un
         {/* --- MIDDLE --- */}
         <motion.div variants={elementVariants} className="min-h-0 overflow-y-auto pr-1">
           <div className="grid h-full items-center gap-[clamp(1.25rem,3vh,2.5rem)] lg:grid-cols-[minmax(0,1fr)_1.3fr] lg:gap-14">
-            {/* LEFT: the physical diary object, matching the home shelf card / spine button */}
+            {/* LEFT: the physical diary object, now with its real cover design */}
             <div className="mx-auto w-full max-w-[clamp(11rem,26vh,17rem)] lg:mx-0">
               <div
-                className="relative flex h-[clamp(14rem,38vh,22rem)] w-full flex-col justify-between overflow-hidden rounded-l-md rounded-r-xl border-2 border-stone-950/10 p-[clamp(1rem,2.2vh,1.5rem)] text-white shadow-xl"
-                style={{ backgroundColor: theme.accent }}
+                className={`relative flex h-[clamp(14rem,38vh,22rem)] w-full flex-col justify-between overflow-hidden rounded-l-md rounded-r-xl border-2 border-black/10 p-[clamp(1rem,2.2vh,1.5rem)] shadow-xl ${textClass}`}
+                style={{ background: coverBackground(theme) }}
               >
-                <div className="flex items-start justify-between">
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-white/70">{theme.name} pattern</span>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/15">
+                {/* spine edge shading, matching the home shelf cards and create-diary swatches */}
+                <div className="pointer-events-none absolute inset-y-0 left-0 w-2.5 bg-black/15" />
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{ backgroundImage: coverPatternOverlay(theme.pattern) }}
+                />
+
+                <div className="relative flex items-start justify-between">
+                  <span className={`font-mono text-[10px] uppercase tracking-widest ${mutedTextClass}`}>{theme.name} pattern</span>
+                  <span
+                    className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                      theme.textColor === 'dark' ? 'bg-black/10' : 'bg-black/20'
+                    }`}
+                  >
                     <Lock size={14} className="stroke-[1.5]" />
                   </span>
                 </div>
-                <div className="mt-auto space-y-1">
+                <div className="relative mt-auto space-y-1">
                   <strong className="block truncate text-[clamp(1.1rem,2.6vh,1.75rem)] font-normal tracking-tight">{diary.name}</strong>
-                  <span className="block text-[10px] uppercase tracking-[0.25em] text-white/70">{diary.entryCount} pages sealed</span>
+                  <span className={`block text-[10px] uppercase tracking-[0.25em] ${mutedTextClass}`}>{diary.entryCount} pages sealed</span>
                 </div>
-                <Lock size={64} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.08]" />
+                <Lock size={64} className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.08]" />
               </div>
             </div>
 
@@ -150,7 +167,7 @@ export function UnlockDiary({ diary, notice, onBack, onRecover, onUnlocked }: Un
           </div>
         </motion.div>
 
-        {/* --- FOOTER: actions, pinned like the other scenes --- */}
+        {/* --- FOOTER --- */}
         <motion.footer
           variants={elementVariants}
           className="flex shrink-0 flex-col-reverse gap-3 border-t border-stone-950/5 pt-[clamp(0.6rem,1.6vh,1.25rem)] sm:flex-row sm:items-center sm:justify-between"

@@ -13,11 +13,17 @@ import {
   Feather,
   CircleDot,
   X,
+  BookmarkCheck,
+  EyeOff,
+  BadgeCheck,
+  Moon,
+  Plus,
+  type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { decryptEntry, encryptEntry } from '../crypto';
 import { getEntry, getEntryDates, saveEntry } from '../db';
-import { prettyDate, shiftDate, stampLabels, themes, todayKey } from '../data';
+import { coverBackground, coverPatternOverlay, prettyDate, shiftDate, themes, todayKey } from '../data';
 import type { DiaryEntry, DiaryRecord, StampType } from '../types';
 
 type DiaryReaderProps = {
@@ -25,7 +31,61 @@ type DiaryReaderProps = {
   onExit: () => void;
 };
 
-const emptyEntry: DiaryEntry = { body: '', stamp: 'sealed' };
+// Seals are now optional — a fresh page starts with no seal at all.
+const emptyEntry: DiaryEntry = { body: '', stamp: undefined };
+
+// Each seal reads as a distinct little wax stamp: its own icon, color, and tilt.
+const stampConfig: Record<StampType, { label: string; icon: LucideIcon; ring: string; bg: string; text: string; rotate: string }> = {
+  sealed: { label: 'Sealed', icon: Lock, ring: 'ring-amber-800/25', bg: 'bg-amber-50', text: 'text-amber-900', rotate: '-rotate-3' },
+  remembered: { label: 'Remembered', icon: BookmarkCheck, ring: 'ring-emerald-800/25', bg: 'bg-emerald-50', text: 'text-emerald-900', rotate: 'rotate-2' },
+  private: { label: 'Private', icon: EyeOff, ring: 'ring-violet-800/25', bg: 'bg-violet-50', text: 'text-violet-900', rotate: '-rotate-2' },
+  approved: { label: 'Approved', icon: BadgeCheck, ring: 'ring-sky-800/25', bg: 'bg-sky-50', text: 'text-sky-900', rotate: 'rotate-3' },
+  dream: { label: 'Dream', icon: Moon, ring: 'ring-fuchsia-800/25', bg: 'bg-fuchsia-50', text: 'text-fuchsia-900', rotate: '-rotate-1' },
+};
+
+// Strips a near-white/near-corner background out of an uploaded signature image,
+// so it sits on the page like real ink instead of a white sticker.
+function stripSignatureBackground(dataUrl: string): Promise<string> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(dataUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0);
+      try {
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imageData.data;
+        // Reference color sampled from the top-left corner (assumed background).
+        const refR = data[0];
+        const refG = data[1];
+        const refB = data[2];
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const distToWhite = Math.sqrt((255 - r) ** 2 + (255 - g) ** 2 + (255 - b) ** 2);
+          const distToRef = Math.sqrt((refR - r) ** 2 + (refG - g) ** 2 + (refB - b) ** 2);
+          if (distToWhite < 62 || distToRef < 26) {
+            data[i + 3] = 0;
+          }
+        }
+        ctx.putImageData(imageData, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      } catch {
+        // Canvas may be tainted (e.g. cross-origin) — fall back to the original image.
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
 
 export function DiaryReader({ session, onExit }: DiaryReaderProps) {
   const { diary, key } = session;
@@ -37,8 +97,12 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
   const [status, setStatus] = useState('');
   const [dirty, setDirty] = useState(false);
   const [showSignature, setShowSignature] = useState(false);
+  const [processingSignature, setProcessingSignature] = useState(false);
+  const [showStampPicker, setShowStampPicker] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const theme = themes.find((item) => item.id === diary.themeId) ?? themes[0];
+  const coverTextClass = theme.textColor === 'dark' ? 'text-stone-900' : 'text-white';
+  const coverMutedClass = theme.textColor === 'dark' ? 'text-stone-700/70' : 'text-white/70';
 
   useEffect(() => {
     let alive = true;
@@ -55,6 +119,7 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
       setDates(await getEntryDates(diary.id));
       setStatus('');
       setDirty(false);
+      setShowStampPicker(false);
     }
 
     void load();
@@ -79,7 +144,6 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
     setDirty(false);
   };
 
-  // Keyboard shortcut: Cmd/Ctrl+S saves without leaving the page.
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
@@ -112,19 +176,30 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
     setDirty(true);
   };
 
-  const uploadSignature = (file: File | undefined) => {
+  const uploadSignature = async (file: File | undefined) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setEntry((current) => ({ ...current, signature: String(reader.result) }));
-      setDirty(true);
-    };
-    reader.readAsDataURL(file);
+    setProcessingSignature(true);
+    const raw = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const cleaned = await stripSignatureBackground(raw);
+    setEntry((current) => ({ ...current, signature: cleaned }));
+    setDirty(true);
+    setProcessingSignature(false);
   };
 
   const removeSignature = () => {
     setEntry((current) => ({ ...current, signature: undefined }));
     setDirty(true);
+  };
+
+  const setStamp = (value: StampType | undefined) => {
+    setEntry((current) => ({ ...current, stamp: value }));
+    setDirty(true);
+    setShowStampPicker(false);
   };
 
   const exportLocal = () => {
@@ -144,19 +219,12 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
 
   const wordCount = useMemo(() => entry.body.trim().split(/\s+/).filter(Boolean).length, [entry.body]);
   const isToday = date === todayKey();
+  const activeStamp = entry.stamp ? stampConfig[entry.stamp] : null;
 
   const pageBackground = {
     backgroundImage: `linear-gradient(90deg, ${theme.accent}18 0 42px, transparent 42px), repeating-linear-gradient(${
       theme.id === 'love' ? '#fff8fb' : theme.id === 'office' ? '#fbfdff' : theme.id === 'travel' ? '#fbfff9' : theme.id === 'night' ? '#fbfaff' : '#fffdf7'
     } 0 31px, rgba(255,255,255,0.95) 32px)`,
-  };
-
-  const stampStyles: Record<StampType, string> = {
-    sealed: 'border-amber-800 text-amber-900',
-    remembered: 'border-emerald-800 text-emerald-900',
-    private: 'border-violet-800 text-violet-900',
-    approved: 'border-sky-800 text-sky-900',
-    dream: 'border-fuchsia-800 text-fuchsia-900',
   };
 
   return (
@@ -166,27 +234,28 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
     >
-      {/* Same desk texture + lighting used across the app, fixed so it doesn't reflow as the page scrolls */}
       <div className="pointer-events-none fixed inset-0 bg-[url('/img/desk-surface.jpg')] bg-cover bg-no-repeat opacity-50" />
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_10%,transparent_0%,rgba(41,37,36,0.25)_100%)]" />
 
       <div className="relative z-10 mx-auto grid max-w-[1440px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[300px_1fr] lg:gap-10 lg:px-10 lg:py-10">
-        {/* === LEFT: the desk drawer — book spine, actions, ledger === */}
+        {/* === LEFT: the desk drawer === */}
         <aside className="space-y-4 lg:sticky lg:top-24 lg:h-fit lg:self-start">
-          {/* The book, same asymmetric spine object used throughout the app */}
+          {/* The book, now rendered with its real cover — gradient/duotone/pattern */}
           <div
-            className="relative flex min-h-[200px] flex-col justify-between overflow-hidden rounded-l-md rounded-r-xl border-2 border-stone-950/10 p-6 text-white shadow-xl"
-            style={{ backgroundColor: theme.accent }}
+            className={`relative flex min-h-[200px] flex-col justify-between overflow-hidden rounded-l-md rounded-r-xl border-2 border-black/10 p-6 shadow-xl ${coverTextClass}`}
+            style={{ background: coverBackground(theme) }}
           >
-            <div className="flex items-start justify-between">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-white/70">{theme.name} pattern</span>
-              <ShieldCheck size={16} className="stroke-[1.5] text-white/70" />
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-2.5 bg-black/15" />
+            <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: coverPatternOverlay(theme.pattern) }} />
+            <div className="relative flex items-start justify-between">
+              <span className={`font-mono text-[10px] uppercase tracking-widest ${coverMutedClass}`}>{theme.name} pattern</span>
+              <ShieldCheck size={16} className="stroke-[1.5] opacity-70" />
             </div>
-            <div className="mt-auto space-y-1">
+            <div className="relative mt-auto space-y-1">
               <strong className="block text-2xl font-normal tracking-tight">{diary.name}</strong>
-              <span className="block text-[10px] uppercase tracking-[0.25em] text-white/70">{diary.entryCount} pages · unlocked</span>
+              <span className={`block text-[10px] uppercase tracking-[0.25em] ${coverMutedClass}`}>{diary.entryCount} pages · unlocked</span>
             </div>
-            <Feather size={56} className="absolute right-4 top-1/2 -translate-y-1/2 opacity-[0.08]" />
+            <Feather size={56} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 opacity-[0.1]" />
           </div>
 
           {/* Primary actions */}
@@ -246,7 +315,7 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
                           active ? 'bg-[#3c3732] text-stone-50' : 'text-stone-700 hover:bg-white'
                         }`}
                       >
-                        <CircleDot size={11} className={active ? 'text-stone-300' : 'text-stone-300'} />
+                        <CircleDot size={11} className="text-stone-300" />
                         <span className="font-mono text-[13px] tracking-tight">{writtenDate}</span>
                       </button>
                     );
@@ -315,13 +384,73 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
                 placeholder="Write what you need to remember..."
                 className="min-h-[380px] w-full resize-none border-0 bg-transparent px-6 py-10 font-serif text-lg leading-8 text-stone-950 outline-none placeholder:font-serif placeholder:italic placeholder:text-stone-400 sm:px-10 sm:py-12 sm:text-xl"
               />
-              <div className="flex flex-col gap-4 border-t border-stone-950/10 px-6 py-6 sm:flex-row sm:items-end sm:justify-between sm:px-8">
+
+              {/* Footer of the page: seal (optional) + timestamp/signature */}
+              <div className="flex flex-col gap-5 border-t border-stone-950/10 px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
                 <div className="flex items-center gap-4">
-                  <div
-                    className={`flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-2 text-center font-mono text-[11px] font-bold uppercase tracking-wider ${stampStyles[entry.stamp ?? 'sealed']}`}
-                  >
-                    {stampLabels[entry.stamp ?? 'sealed']}
+                  {/* Seal — a real wax-stamp look, shown only if one is chosen */}
+                  <div className="relative">
+                    {activeStamp ? (
+                      <button
+                        onClick={() => setShowStampPicker((current) => !current)}
+                        className={`flex h-20 w-20 shrink-0 items-center justify-center rounded-full ring-2 ${activeStamp.ring} ${activeStamp.bg} ${activeStamp.rotate} shadow-sm transition-transform hover:scale-105`}
+                        title="Change seal"
+                      >
+                        <span className="flex flex-col items-center gap-1">
+                          <activeStamp.icon size={20} className={activeStamp.text} />
+                          <span className={`font-mono text-[9px] font-bold uppercase tracking-wider ${activeStamp.text}`}>
+                            {activeStamp.label}
+                          </span>
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => setShowStampPicker((current) => !current)}
+                        className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-stone-300 text-stone-400 transition-colors hover:border-stone-400 hover:text-stone-600"
+                        title="Add a seal"
+                      >
+                        <span className="flex flex-col items-center gap-1">
+                          <Plus size={18} />
+                          <span className="font-mono text-[8px] uppercase tracking-wider">No seal</span>
+                        </span>
+                      </button>
+                    )}
+
+                    {/* Seal picker popover */}
+                    <AnimatePresence>
+                      {showStampPicker && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                          transition={{ duration: 0.15 }}
+                          className="absolute bottom-full left-0 z-20 mb-3 flex flex-wrap gap-1.5 rounded-lg border border-stone-950/10 bg-white p-2.5 shadow-xl"
+                          style={{ width: 'max-content', maxWidth: '15rem' }}
+                        >
+                          {(Object.entries(stampConfig) as [StampType, typeof stampConfig[StampType]][]).map(([value, config]) => (
+                            <button
+                              key={value}
+                              onClick={() => setStamp(value)}
+                              className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-widest transition-all ${
+                                entry.stamp === value
+                                  ? `${config.ring} ring-2 ${config.bg} ${config.text}`
+                                  : 'border-stone-950/10 text-stone-500 hover:border-stone-950/30 hover:text-stone-800'
+                              }`}
+                            >
+                              <config.icon size={12} /> {config.label}
+                            </button>
+                          ))}
+                          <button
+                            onClick={() => setStamp(undefined)}
+                            className="flex items-center gap-1.5 rounded-full border border-dashed border-stone-300 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-widest text-stone-400 transition-colors hover:border-stone-400 hover:text-stone-600"
+                          >
+                            <X size={12} /> None
+                          </button>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
+
                   <div className="flex min-h-[70px] flex-col justify-end gap-2">
                     {entry.timestamp ? (
                       <span className="font-mono text-xs text-stone-600">{entry.timestamp}</span>
@@ -343,7 +472,7 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
           </AnimatePresence>
 
           {/* Toolbar */}
-          <div className="grid gap-4 border border-stone-950/5 bg-white/70 p-4 shadow-inner sm:grid-cols-[auto_1fr] sm:items-start">
+          <div className="flex flex-wrap items-center justify-between gap-4 border border-stone-950/5 bg-white/70 p-4 shadow-inner">
             <div className="flex flex-wrap gap-2.5">
               <motion.button
                 whileHover={{ scale: 1.02 }}
@@ -361,40 +490,23 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
               </button>
               <button
                 onClick={() => fileRef.current?.click()}
-                className="flex items-center gap-2 rounded border border-stone-950/15 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-950/40"
+                disabled={processingSignature}
+                className="flex items-center gap-2 rounded border border-stone-950/15 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-950/40 disabled:cursor-progress disabled:opacity-60"
               >
-                <Upload size={16} className="stroke-[1.5]" /> Signature
+                <Upload size={16} className="stroke-[1.5]" /> {processingSignature ? 'Cleaning up…' : 'Signature'}
               </button>
-              <input ref={fileRef} type="file" accept="image/*" hidden onChange={(event) => uploadSignature(event.target.files?.[0])} />
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(event) => uploadSignature(event.target.files?.[0])}
+              />
             </div>
 
-            <div className="flex flex-col gap-3 sm:items-end">
-              {/* Stamps as tactile chips instead of a raw select */}
-              <div className="flex flex-wrap gap-1.5 sm:justify-end">
-                {(Object.entries(stampLabels) as [StampType, string][]).map(([value, label]) => {
-                  const active = (entry.stamp ?? 'sealed') === value;
-                  return (
-                    <button
-                      key={value}
-                      onClick={() => {
-                        setEntry((current) => ({ ...current, stamp: value }));
-                        setDirty(true);
-                      }}
-                      className={`rounded-full border px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest transition-all ${
-                        active
-                          ? `${stampStyles[value]} bg-white shadow-sm`
-                          : 'border-stone-950/10 text-stone-400 hover:border-stone-950/30 hover:text-stone-600'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-              <span className="font-mono text-xs text-stone-500">
-                {status || `${wordCount} words${savedAt ? ` · saved ${savedAt}` : ''}`}
-              </span>
-            </div>
+            <span className="font-mono text-xs text-stone-500">
+              {status || `${wordCount} words${savedAt ? ` · saved ${savedAt}` : ''}`}
+            </span>
           </div>
         </section>
       </div>
@@ -423,7 +535,18 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
                 <X size={16} />
               </button>
               <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.2em] text-stone-400">Signature on file</p>
-              <img src={entry.signature} alt="Uploaded signature" className="max-h-64 w-full object-contain" />
+              {/* Checkered backdrop shows the transparency clearly */}
+              <div
+                className="rounded"
+                style={{
+                  backgroundImage:
+                    'linear-gradient(45deg, #eee 25%, transparent 25%), linear-gradient(-45deg, #eee 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #eee 75%), linear-gradient(-45deg, transparent 75%, #eee 75%)',
+                  backgroundSize: '16px 16px',
+                  backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
+                }}
+              >
+                <img src={entry.signature} alt="Uploaded signature" className="max-h-64 w-full object-contain" />
+              </div>
               <button
                 onClick={() => {
                   removeSignature();

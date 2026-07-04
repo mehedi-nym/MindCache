@@ -1,6 +1,6 @@
 import { motion, type Variants } from 'framer-motion';
 import { Lock, Plus, ShieldCheck, CornerDownRight, WifiOff, Fingerprint, CalendarDays, Feather } from 'lucide-react';
-import { themes } from '../data';
+import { coverBackground, coverPatternOverlay, themes } from '../data';
 import type { DiaryRecord } from '../types';
 
 type HomeViewProps = {
@@ -23,10 +23,14 @@ const elementVariants: Variants = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.8, ease: [0.25, 0.1, 0.25, 1] } },
 };
 
+// Height of the sticky Topbar (min-h-16 = 4rem). The scene sits below it instead of under it.
+const TOPBAR_OFFSET = '4rem';
+
 export function HomeView({ diaries, onCreate, onOpen }: HomeViewProps) {
   return (
     <motion.section
-      className="fixed inset-0 h-[100dvh] w-full overflow-hidden bg-[#fbfaf6] text-stone-900 select-none"
+      className="fixed inset-x-0 bottom-0 w-full overflow-hidden bg-[#fbfaf6] text-stone-900 select-none"
+      style={{ top: TOPBAR_OFFSET, height: `calc(100dvh - ${TOPBAR_OFFSET})` }}
       initial="hidden"
       animate="visible"
       exit="exit"
@@ -35,8 +39,6 @@ export function HomeView({ diaries, onCreate, onOpen }: HomeViewProps) {
       <div className="absolute inset-0 bg-[url('/img/desk-surface.jpg')] bg-cover bg-no-repeat opacity-60 pointer-events-none" />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,transparent_0%,rgba(41,37,36,0.3)_100%)] pointer-events-none" />
 
-      {/* Every vertical gap/pad below is clamp(min, vh-based, max) so the whole scene
-          compresses on short viewports and never needs to scroll. */}
       <main
         className="relative z-10 mx-auto grid h-full w-full max-w-7xl
                    grid-rows-[auto_1fr_auto]
@@ -111,29 +113,47 @@ export function HomeView({ diaries, onCreate, onOpen }: HomeViewProps) {
           >
             {diaries.map((diary, index) => {
               const theme = themes.find((t) => t.id === diary.themeId) ?? themes[0];
+              const textClass = theme.textColor === 'dark' ? 'text-stone-900' : 'text-white';
+              const mutedTextClass = theme.textColor === 'dark' ? 'text-stone-700/70' : 'text-white/70';
               return (
                 <motion.button
                   key={diary.id}
                   onClick={() => onOpen(diary)}
                   whileHover={{ y: -3 }}
-                  className="group relative flex min-h-[clamp(7rem,18vh,10rem)] flex-col justify-between rounded border border-stone-950/10 bg-[#fffdfa] p-4 text-left shadow transition-all duration-200 hover:border-stone-950/30"
+                  className={`group relative flex min-h-[clamp(7rem,18vh,10rem)] flex-col justify-between overflow-hidden rounded-l-[3px] rounded-r-lg border-2 border-black/10 p-4 text-left shadow-md transition-all duration-200 hover:shadow-lg ${textClass}`}
+                  style={{ background: coverBackground(theme) }}
                 >
-                  <div className="flex items-start justify-between">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-full text-white" style={{ backgroundColor: theme.accent }}>
+                  {/* spine edge shading, same as the create-diary swatches */}
+                  <div className="pointer-events-none absolute inset-y-0 left-0 w-2 bg-black/15" />
+                  <div
+                    className="pointer-events-none absolute inset-0"
+                    style={{ backgroundImage: coverPatternOverlay(theme.pattern) }}
+                  />
+
+                  <div className="relative flex items-start justify-between">
+                    <span
+                      className={`flex h-7 w-7 items-center justify-center rounded-full ${
+                        theme.textColor === 'dark' ? 'bg-black/10' : 'bg-black/20'
+                      }`}
+                    >
                       <Lock size={13} className="stroke-[1.5]" />
-                    </div>
-                    <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[10px] tracking-wider text-stone-500">
+                    </span>
+                    <span className="rounded bg-black/15 px-2 py-0.5 font-mono text-[10px] tracking-wider opacity-90">
                       VOL // 0{index + 1}
                     </span>
                   </div>
-                  <div className="mt-4 space-y-1">
-                    <strong className="block truncate text-[clamp(0.95rem,2vh,1.25rem)] font-normal tracking-tight text-stone-950">{diary.name}</strong>
-                    <span className="block text-[11px] uppercase tracking-widest text-stone-400">{theme.name} pattern</span>
+
+                  <div className="relative mt-4 space-y-1">
+                    <strong className="block truncate text-[clamp(0.95rem,2vh,1.25rem)] font-normal tracking-tight">{diary.name}</strong>
+                    <span className={`block text-[11px] uppercase tracking-widest ${mutedTextClass}`}>{theme.name} pattern</span>
                   </div>
-                  <div className="mt-3 flex items-center justify-between border-t border-stone-950/5 pt-3 text-xs text-stone-500">
+
+                  <div className={`relative mt-3 flex items-center justify-between border-t pt-3 text-xs ${theme.textColor === 'dark' ? 'border-black/10' : 'border-white/15'} ${mutedTextClass}`}>
                     <span>{diary.entryCount} PAGES</span>
                     <CornerDownRight size={14} className="opacity-0 transition-opacity group-hover:opacity-100" />
                   </div>
+
+                  <Feather size={40} className="pointer-events-none absolute -bottom-2 -right-2 opacity-[0.08]" />
                 </motion.button>
               );
             })}

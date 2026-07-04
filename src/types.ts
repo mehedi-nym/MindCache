@@ -1,6 +1,25 @@
-export type ThemeId = 'classic' | 'love' | 'office' | 'travel' | 'night';
+// 1. Extend ThemeId with the new modern covers
+export type ThemeId =
+  | 'classic'
+  | 'love'
+  | 'office'
+  | 'travel'
+  | 'night'
+  | 'sunset'
+  | 'sage'
+  | 'blush'
+  | 'ink'
+  | 'citrus'
+  | 'lagoon'
+  | 'stone'
+  | 'plum';
 
 export type StampType = 'sealed' | 'remembered' | 'private' | 'approved' | 'dream';
+
+// 2. New supporting unions for cover rendering — add these anywhere above `Theme`
+export type CoverStyle = 'gradient' | 'duotone' | 'pattern' | 'solid';
+export type CoverPattern = 'none' | 'dots' | 'grid' | 'waves' | 'topo' | 'plus' | 'diagonal';
+export type ThemeCategory = 'minimal' | 'bold' | 'pastel' | 'dark' | 'nature' | 'classic';
 
 export type DiaryRecord = {
   id: string;
@@ -36,9 +55,15 @@ export type DiaryEntry = {
   signature?: string;
 };
 
+// 3. Extend Theme itself with the new cover fields
 export type Theme = {
   id: ThemeId;
   name: string;
   intent: string;
   accent: string;
+  accentSoft?: string;
+  style: CoverStyle;
+  pattern?: CoverPattern;
+  category: ThemeCategory;
+  textColor?: 'light' | 'dark';
 };
