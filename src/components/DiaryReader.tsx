@@ -24,7 +24,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { decryptEntry, encryptEntry } from '../crypto';
 import { getEntry, getEntryDates, saveEntry } from '../db';
 import { coverBackground, coverPatternOverlay, prettyDate, shiftDate, themes, todayKey } from '../data';
-import type { DiaryEntry, DiaryRecord, StampType } from '../types';
+import type { DiaryEntry, DiaryRecord, StampType, ThemeId } from '../types';
 
 type DiaryReaderProps = {
   session: { diary: DiaryRecord; key: CryptoKey };
@@ -221,10 +221,15 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
   const isToday = date === todayKey();
   const activeStamp = entry.stamp ? stampConfig[entry.stamp] : null;
 
+  const pagePaper: Record<ThemeId, string> = {
+    classic: '#fffdf7', love: '#fff8f8', office: '#f7fafb', travel: '#f8fbf5', night: '#f8f8fb',
+    sunset: '#fff9f0', sage: '#f8faf4', blush: '#fff7f8', ink: '#f7f7f6', citrus: '#fffdf1',
+    lagoon: '#f3fafb', stone: '#faf9f6', plum: '#fbf7fa',
+  };
   const pageBackground = {
     backgroundImage: `linear-gradient(90deg, ${theme.accent}18 0 42px, transparent 42px), repeating-linear-gradient(${
-      theme.id === 'love' ? '#fff8fb' : theme.id === 'office' ? '#fbfdff' : theme.id === 'travel' ? '#fbfff9' : theme.id === 'night' ? '#fbfaff' : '#fffdf7'
-    } 0 31px, rgba(255,255,255,0.95) 32px)`,
+      pagePaper[theme.id]
+    } 0 31px, rgba(90,80,65,0.12) 32px)`,
   };
 
   return (
@@ -234,8 +239,8 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
     >
-      <div className="pointer-events-none fixed inset-0 bg-[url('/img/desk-surface.jpg')] bg-cover bg-no-repeat opacity-50" />
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_10%,transparent_0%,rgba(41,37,36,0.25)_100%)]" />
+      <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(135deg,#f7f6f0_0%,#eeeee7_100%)]" />
+      <div className="pointer-events-none fixed inset-0 opacity-40 [background-image:linear-gradient(rgba(41,37,36,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(41,37,36,0.035)_1px,transparent_1px)] [background-size:36px_36px]" />
 
       <div className="relative z-10 mx-auto grid max-w-[1440px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[300px_1fr] lg:gap-10 lg:px-10 lg:py-10">
         {/* === LEFT: the desk drawer === */}
@@ -381,7 +386,7 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
                   setEntry((current) => ({ ...current, body: event.target.value }));
                   setDirty(true);
                 }}
-                placeholder="Write what you need to remember..."
+                placeholder="What happened today? Write anything you like..."
                 className="min-h-[380px] w-full resize-none border-0 bg-transparent px-6 py-10 font-serif text-lg leading-8 text-stone-950 outline-none placeholder:font-serif placeholder:italic placeholder:text-stone-400 sm:px-10 sm:py-12 sm:text-xl"
               />
 

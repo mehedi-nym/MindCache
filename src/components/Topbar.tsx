@@ -20,8 +20,8 @@ export function Topbar({ onHome, onCreate, isInsideDiary }: TopbarProps) {
         </span>
         <span className="grid min-w-0 gap-0.5 text-left">
           <strong className="font-serif text-base italic leading-none tracking-tight text-stone-950">MindCache</strong>
-          <small className="hidden font-mono text-[10px] uppercase tracking-[0.28em] text-stone-400 sm:block">
-            local-first · encrypted diary
+          <small className="hidden text-xs text-stone-500 sm:block">
+            Your private diaries
           </small>
         </span>
       </button>

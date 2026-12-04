@@ -116,8 +116,8 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
       exit="exit"
       variants={sceneVariants}
     >
-      <div className="absolute inset-0 bg-[url('/img/desk-surface.jpg')] bg-cover bg-no-repeat opacity-60 pointer-events-none" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_15%,transparent_0%,rgba(41,37,36,0.3)_100%)] pointer-events-none" />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,#f7f6f0_0%,#eeeee7_100%)]" />
+      <div className="pointer-events-none absolute inset-0 opacity-40 [background-image:linear-gradient(rgba(41,37,36,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(41,37,36,0.035)_1px,transparent_1px)] [background-size:36px_36px]" />
 
       <div
         className="relative z-10 mx-auto grid h-full w-full max-w-5xl grid-rows-[auto_1fr_auto]
@@ -131,10 +131,10 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
           </div>
           <div className="space-y-1">
             <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.3em] text-stone-500">
-              <Sparkles size={12} /> MINDCACHE GATE // NEW COVER
+              <Sparkles size={12} /> NEW DIARY
             </span>
             <h1 className="text-[clamp(1.35rem,2.8vh,1.9rem)] font-light leading-tight tracking-tight text-stone-950">
-              Bind a fresh <span className="font-serif italic text-stone-600">spine</span> to the shelf.
+              Make a diary of your own.
             </h1>
           </div>
         </motion.header>
@@ -146,7 +146,7 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.25em] text-stone-400">
-                  <LayoutGrid size={12} /> Choose a cover
+                  <LayoutGrid size={12} /> Pick a cover
                 </p>
                 <button
                   type="button"
@@ -209,10 +209,7 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
                             style={{ backgroundImage: coverPatternOverlay(theme.pattern) }}
                           />
 
-                          <div className="relative flex items-start justify-between">
-                            <span className="rounded bg-black/15 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-widest opacity-90">
-                              {theme.category}
-                            </span>
+                          <div className="relative flex items-start justify-end">
                             <button
                               type="button"
                               onClick={(event) => toggleFavorite(theme.id, event)}
@@ -223,11 +220,16 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
                             </button>
                           </div>
 
+                          <div className="relative mx-1 border-y border-current/25 py-2 text-center">
+                            <span className="block font-serif text-[clamp(0.8rem,1.5vw,1rem)] leading-tight">{theme.name}</span>
+                            <span className="mt-1 block text-[8px] leading-tight opacity-75">{theme.intent}</span>
+                          </div>
+
                           <Feather size={28} className="pointer-events-none relative self-end opacity-[0.15]" />
 
                           {active && (
                             <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-stone-950/85 px-2 py-0.5 font-mono text-[8px] uppercase tracking-widest text-white">
-                              selected
+                              Picked
                             </span>
                           )}
                         </div>
@@ -263,14 +265,14 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
                   <input
                     value={name}
                     onChange={(event) => setName(event.target.value)}
-                    placeholder="Office reflections"
+                    placeholder="My diary, Work, The kids..."
                     className="w-full border-b border-stone-950/15 bg-transparent py-2 font-serif text-base text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-950"
                   />
                 </label>
 
                 <label className="grid gap-2">
                   <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
-                    <KeyRound size={12} /> Password
+                    <KeyRound size={12} /> Choose a password
                   </span>
                   <input
                     value={password}
@@ -284,7 +286,7 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
                 {/* Recovery question — fixed preset list, not free text */}
                 <label className="grid gap-2">
                   <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
-                    <HelpCircle size={12} /> Recovery question
+                    <HelpCircle size={12} /> If you forget your password
                   </span>
                   <div className="relative">
                     <select
@@ -309,7 +311,7 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
                   <input
                     value={answer}
                     onChange={(event) => setAnswer(event.target.value)}
-                    placeholder="Stored as a local hash"
+                    placeholder="Your answer"
                     className="w-full border-b border-stone-950/15 bg-transparent py-2 font-serif text-base text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-950"
                   />
                 </label>
@@ -354,7 +356,7 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
               className="flex items-center justify-center gap-2 rounded-r-xl rounded-l-md border-2 border-stone-950/10 bg-[#3c3732] px-6 py-2.5 text-sm font-normal text-stone-50 shadow-xl transition-opacity disabled:cursor-progress disabled:opacity-70"
             >
               <Lock size={16} className="stroke-[1.5]" />
-              {busy ? 'Encrypting…' : 'Create locked diary'}
+              {busy ? 'Making your diary…' : 'Create diary'}
             </motion.button>
           </div>
         </motion.footer>

@@ -63,8 +63,8 @@ export function UnlockDiary({ diary, notice, onBack, onRecover, onUnlocked }: Un
       exit="exit"
       variants={sceneVariants}
     >
-      <div className="absolute inset-0 bg-[url('/img/desk-surface.jpg')] bg-cover bg-no-repeat opacity-60 pointer-events-none" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,transparent_0%,rgba(41,37,36,0.3)_100%)] pointer-events-none" />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,#f7f6f0_0%,#eeeee7_100%)]" />
+      <div className="pointer-events-none absolute inset-0 opacity-40 [background-image:linear-gradient(rgba(41,37,36,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(41,37,36,0.035)_1px,transparent_1px)] [background-size:36px_36px]" />
 
       <div
         className="relative z-10 mx-auto grid h-full w-full max-w-5xl grid-rows-[auto_1fr_auto]

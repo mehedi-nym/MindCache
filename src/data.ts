@@ -4,32 +4,32 @@ export const themes: Theme[] = [
   // --- Classic / warm ---
   {
     id: 'classic',
-    name: 'Classic Linen',
-    intent: 'Personal reflections',
-    accent: '#8f5d2a',
-    accentSoft: '#c9945a',
+    name: 'My days',
+    intent: 'Everyday thoughts',
+    accent: '#667457',
+    accentSoft: '#b5b99a',
     style: 'duotone',
-    pattern: 'none',
+    pattern: 'checks',
     category: 'classic',
     textColor: 'light',
   },
   {
     id: 'love',
-    name: 'Rose Letters',
-    intent: 'Love diary',
-    accent: '#c13f6f',
-    accentSoft: '#f2a6c1',
+    name: 'Love notes',
+    intent: 'For someone you love',
+    accent: '#914b5a',
+    accentSoft: '#d59a9e',
     style: 'gradient',
-    pattern: 'waves',
+    pattern: 'flowers',
     category: 'pastel',
     textColor: 'light',
   },
   {
     id: 'office',
-    name: 'Executive Slate',
-    intent: 'Office notes',
-    accent: '#3f6b83',
-    accentSoft: '#7fa8bd',
+    name: 'Work stuff',
+    intent: 'Work and little reminders',
+    accent: '#566a73',
+    accentSoft: '#aab8b3',
     style: 'gradient',
     pattern: 'grid',
     category: 'minimal',
@@ -37,10 +37,10 @@ export const themes: Theme[] = [
   },
   {
     id: 'travel',
-    name: 'Atlas Fieldbook',
-    intent: 'Travel memories',
-    accent: '#24866f',
-    accentSoft: '#6fbfa8',
+    name: "Places I've been",
+    intent: 'Trips and weekends away',
+    accent: '#537765',
+    accentSoft: '#a8b99a',
     style: 'duotone',
     pattern: 'topo',
     category: 'nature',
@@ -48,12 +48,12 @@ export const themes: Theme[] = [
   },
   {
     id: 'night',
-    name: 'Midnight Archive',
-    intent: 'Private thoughts',
-    accent: '#6651b8',
-    accentSoft: '#2c2350',
+    name: "Can't sleep",
+    intent: 'Thoughts after dark',
+    accent: '#34415a',
+    accentSoft: '#778094',
     style: 'gradient',
-    pattern: 'dots',
+    pattern: 'stars',
     category: 'dark',
     textColor: 'light',
   },
@@ -61,41 +61,41 @@ export const themes: Theme[] = [
   // --- Modern additions ---
   {
     id: 'sunset',
-    name: 'Sunset Ledger',
-    intent: 'Gratitude & warmth',
-    accent: '#f2784b',
-    accentSoft: '#f7b955',
+    name: 'Good things',
+    intent: 'Little things worth keeping',
+    accent: '#aa5d43',
+    accentSoft: '#d69a5d',
     style: 'gradient',
-    pattern: 'none',
+    pattern: 'sun',
     category: 'bold',
     textColor: 'light',
   },
   {
     id: 'sage',
-    name: 'Sage Almanac',
-    intent: 'Calm & mindfulness',
-    accent: '#7c9070',
-    accentSoft: '#c3d4b5',
+    name: 'A slower day',
+    intent: 'A little room to breathe',
+    accent: '#68785e',
+    accentSoft: '#bbc2a5',
     style: 'duotone',
-    pattern: 'plus',
+    pattern: 'botanical',
     category: 'nature',
     textColor: 'dark',
   },
   {
     id: 'blush',
-    name: 'Blush Paper',
-    intent: 'Soft daily notes',
+    name: 'Just for me',
+    intent: 'Notes to yourself',
     accent: '#eec9d2',
     accentSoft: '#f8e4e8',
     style: 'solid',
-    pattern: 'none',
+    pattern: 'speckles',
     category: 'pastel',
     textColor: 'dark',
   },
   {
     id: 'ink',
-    name: 'Ink & Onyx',
-    intent: 'Serious & focused',
+    name: 'The hard bits',
+    intent: 'When you need to get it out',
     accent: '#1c1c1e',
     accentSoft: '#3a3a3d',
     style: 'gradient',
@@ -105,19 +105,19 @@ export const themes: Theme[] = [
   },
   {
     id: 'citrus',
-    name: 'Citrus Field Notes',
-    intent: 'Energy & momentum',
+    name: 'Fresh start',
+    intent: 'Plans and new ideas',
     accent: '#e2b93b',
     accentSoft: '#f0d878',
     style: 'gradient',
-    pattern: 'grid',
+    pattern: 'plus',
     category: 'bold',
     textColor: 'dark',
   },
   {
     id: 'lagoon',
-    name: 'Lagoon Notebook',
-    intent: 'Dreams & imagination',
+    name: 'Silly ideas',
+    intent: 'Dreams, plans, and what-ifs',
     accent: '#1f8fa3',
     accentSoft: '#7bd9e0',
     style: 'gradient',
@@ -127,23 +127,23 @@ export const themes: Theme[] = [
   },
   {
     id: 'stone',
-    name: 'Stone Minimal',
-    intent: 'Clarity & simplicity',
+    name: 'Little notes',
+    intent: 'A place for anything',
     accent: '#78716c',
     accentSoft: '#d6d3d1',
     style: 'solid',
-    pattern: 'none',
+    pattern: 'dots',
     category: 'minimal',
     textColor: 'light',
   },
   {
     id: 'plum',
-    name: 'Plum Nocturne',
-    intent: 'Late-night pages',
+    name: 'One more thing',
+    intent: 'Things you remember at night',
     accent: '#5b2a5e',
     accentSoft: '#9a5aa0',
     style: 'gradient',
-    pattern: 'dots',
+    pattern: 'none',
     category: 'dark',
     textColor: 'light',
   },
@@ -151,12 +151,12 @@ export const themes: Theme[] = [
 
 export const themeCategories: { id: ThemeCategory | 'all'; label: string }[] = [
   { id: 'all', label: 'All covers' },
-  { id: 'minimal', label: 'Minimal' },
-  { id: 'bold', label: 'Bold' },
-  { id: 'pastel', label: 'Pastel' },
-  { id: 'dark', label: 'Dark' },
+  { id: 'minimal', label: 'Simple' },
+  { id: 'bold', label: 'Bright' },
+  { id: 'pastel', label: 'Soft colors' },
+  { id: 'dark', label: 'Dark colors' },
   { id: 'nature', label: 'Nature' },
-  { id: 'classic', label: 'Classic' },
+  { id: 'classic', label: 'Plain' },
 ];
 
 // --- Favorites: user preference, stored locally, independent of the theme catalog ---
@@ -214,6 +214,18 @@ export function coverPatternOverlay(pattern: CoverPattern = 'none', tint = 'rgba
       return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M12 7v10M7 12h10' stroke='${encodedTint}' stroke-width='1.4'/%3E%3C/svg%3E")`;
     case 'diagonal':
       return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M0 16L16 0' stroke='${encodedTint}' stroke-width='1'/%3E%3C/svg%3E")`;
+    case 'botanical':
+      return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='52'%3E%3Cpath d='M8 42Q22 24 42 8M17 32Q8 26 9 18Q18 20 20 28M26 23Q24 13 31 8Q36 17 30 24M18 33Q26 31 30 37Q23 43 17 37' fill='none' stroke='${encodedTint}' stroke-width='1.3'/%3E%3C/svg%3E")`;
+    case 'stars':
+      return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M12 9v8m-4-4h8m18 17v7m-3.5-3.5h7M31 8l1.5 3.5L36 13l-3.5 1.5L31 18l-1.5-3.5L26 13l3.5-1.5z' fill='none' stroke='${encodedTint}' stroke-width='1.2'/%3E%3C/svg%3E")`;
+    case 'checks':
+      return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 0h12v12H0zm12 12h12v12H12z' fill='none' stroke='${encodedTint}' stroke-width='1'/%3E%3C/svg%3E")`;
+    case 'flowers':
+      return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cg fill='none' stroke='${encodedTint}' stroke-width='1.2'%3E%3Ccircle cx='24' cy='24' r='3'/%3E%3Cellipse cx='24' cy='18' rx='3' ry='5'/%3E%3Cellipse cx='24' cy='30' rx='3' ry='5'/%3E%3Cellipse cx='18' cy='24' rx='5' ry='3'/%3E%3Cellipse cx='30' cy='24' rx='5' ry='3'/%3E%3C/g%3E%3C/svg%3E")`;
+    case 'sun':
+      return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Ccircle cx='28' cy='28' r='9' fill='none' stroke='${encodedTint}' stroke-width='1.2'/%3E%3Ccircle cx='28' cy='28' r='20' fill='none' stroke='${encodedTint}' stroke-width='1' stroke-dasharray='1 5'/%3E%3C/svg%3E")`;
+    case 'speckles':
+      return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='42'%3E%3Ccircle cx='8' cy='9' r='1.2' fill='${encodedTint}'/%3E%3Ccircle cx='30' cy='12' r='1' fill='${encodedTint}'/%3E%3Ccircle cx='20' cy='31' r='1.4' fill='${encodedTint}'/%3E%3Ccircle cx='37' cy='36' r='0.8' fill='${encodedTint}'/%3E%3C/svg%3E")`;
     case 'none':
     default:
       return 'none';

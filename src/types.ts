@@ -18,7 +18,7 @@ export type StampType = 'sealed' | 'remembered' | 'private' | 'approved' | 'drea
 
 // 2. New supporting unions for cover rendering — add these anywhere above `Theme`
 export type CoverStyle = 'gradient' | 'duotone' | 'pattern' | 'solid';
-export type CoverPattern = 'none' | 'dots' | 'grid' | 'waves' | 'topo' | 'plus' | 'diagonal';
+export type CoverPattern = 'none' | 'dots' | 'grid' | 'waves' | 'topo' | 'plus' | 'diagonal' | 'botanical' | 'stars' | 'checks' | 'flowers' | 'sun' | 'speckles';
 export type ThemeCategory = 'minimal' | 'bold' | 'pastel' | 'dark' | 'nature' | 'classic';
 
 export type DiaryRecord = {
