@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { DiaryRecord, EntryRecord } from './types';
+import type { DiaryFont, DiaryRecord, EntryRecord } from './types';
 
 class MindCacheDb extends Dexie {
   diaries!: Table<DiaryRecord, string>;
@@ -22,6 +22,9 @@ export const listDiaries = () =>
 export const getDiary = (id: string) => db.diaries.get(id);
 
 export const saveDiary = (diary: DiaryRecord) => db.diaries.put(diary);
+
+export const updateDiaryFont = (id: string, font: DiaryFont) =>
+  db.diaries.update(id, { font });
 
 export const getEntry = (diaryId: string, date: string) =>
   db.entries.where('[diaryId+date]').equals([diaryId, date]).first();

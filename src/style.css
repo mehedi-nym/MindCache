@@ -3,6 +3,22 @@
 @source "../index.html";
 @source "./**/*.{ts,tsx}";
 
+@font-face {
+  font-family: "MindCache Caveat";
+  src: url("/fonts/Caveat.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "MindCache Kalam";
+  src: url("/fonts/Kalam.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 @layer base {
   :root {
     color: #0f172a;

@@ -22,9 +22,9 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { decryptEntry, encryptEntry } from '../crypto';
-import { getEntry, getEntryDates, saveEntry } from '../db';
+import { getEntry, getEntryDates, saveEntry, updateDiaryFont } from '../db';
 import { coverBackground, coverPatternOverlay, prettyDate, shiftDate, themes, todayKey } from '../data';
-import type { DiaryEntry, DiaryRecord, StampType, ThemeId } from '../types';
+import type { DiaryEntry, DiaryFont, DiaryRecord, StampType, ThemeId } from '../types';
 
 type DiaryReaderProps = {
   session: { diary: DiaryRecord; key: CryptoKey };
@@ -33,6 +33,12 @@ type DiaryReaderProps = {
 
 // Seals are now optional — a fresh page starts with no seal at all.
 const emptyEntry: DiaryEntry = { body: '', stamp: undefined };
+const diaryFonts: { id: DiaryFont; label: string; sample: string; family: string }[] = [
+  { id: 'sans', label: 'Plain', sample: 'My day', family: 'Arial, Helvetica, sans-serif' },
+  { id: 'serif', label: 'Book', sample: 'My day', family: "Georgia, 'Times New Roman', serif" },
+  { id: 'caveat', label: 'Handwriting', sample: 'My day', family: '"MindCache Caveat", cursive' },
+  { id: 'kalam', label: 'Neat script', sample: 'My day', family: '"MindCache Kalam", cursive' },
+];
 
 // Each seal reads as a distinct little wax stamp: its own icon, color, and tilt.
 const stampConfig: Record<StampType, { label: string; icon: LucideIcon; ring: string; bg: string; text: string; rotate: string }> = {
@@ -91,6 +97,7 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
   const { diary, key } = session;
   const [date, setDate] = useState(todayKey());
   const [entry, setEntry] = useState<DiaryEntry>(emptyEntry);
+  const [font, setFont] = useState<DiaryFont>(diary.font ?? 'serif');
   const [savedAt, setSavedAt] = useState('');
   const [dates, setDates] = useState<string[]>([]);
   const [direction, setDirection] = useState(1);
@@ -202,6 +209,11 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
     setShowStampPicker(false);
   };
 
+  const changeFont = (value: DiaryFont) => {
+    setFont(value);
+    void updateDiaryFont(diary.id, value);
+  };
+
   const exportLocal = () => {
     const payload = {
       diary: { id: diary.id, name: diary.name, themeId: diary.themeId },
@@ -242,126 +254,164 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
       <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(135deg,#f7f6f0_0%,#eeeee7_100%)]" />
       <div className="pointer-events-none fixed inset-0 opacity-40 [background-image:linear-gradient(rgba(41,37,36,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(41,37,36,0.035)_1px,transparent_1px)] [background-size:36px_36px]" />
 
-      <div className="relative z-10 mx-auto grid max-w-[1440px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[300px_1fr] lg:gap-10 lg:px-10 lg:py-10">
-        {/* === LEFT: the desk drawer === */}
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:h-fit lg:self-start">
+      <div className="relative z-10 mx-auto grid max-w-[1320px] grid-cols-1 gap-0 px-3 py-4 sm:px-6 lg:grid-cols-[310px_minmax(0,1fr)] lg:px-10 lg:py-8">
+        <aside className="relative flex flex-col gap-5 border border-stone-900/10 bg-[#f1eee5] p-4 shadow-[0_24px_70px_rgba(44,38,28,0.12)] sm:p-6 lg:rounded-l-md lg:border-r-0">
           {/* The book, now rendered with its real cover — gradient/duotone/pattern */}
           <div
-            className={`relative flex min-h-[200px] flex-col justify-between overflow-hidden rounded-l-md rounded-r-xl border-2 border-black/10 p-6 shadow-xl ${coverTextClass}`}
+            className={`relative flex min-h-[170px] flex-col justify-between overflow-hidden rounded-l-sm rounded-r-lg border border-black/15 p-5 shadow-md ${coverTextClass}`}
             style={{ background: coverBackground(theme) }}
           >
             <div className="pointer-events-none absolute inset-y-0 left-0 w-2.5 bg-black/15" />
             <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: coverPatternOverlay(theme.pattern) }} />
             <div className="relative flex items-start justify-between">
-              <span className={`font-mono text-[10px] uppercase tracking-widest ${coverMutedClass}`}>{theme.name} pattern</span>
+              <span className={`font-serif text-xs ${coverMutedClass}`}>{theme.name}</span>
               <ShieldCheck size={16} className="stroke-[1.5] opacity-70" />
             </div>
             <div className="relative mt-auto space-y-1">
               <strong className="block text-2xl font-normal tracking-tight">{diary.name}</strong>
-              <span className={`block text-[10px] uppercase tracking-[0.25em] ${coverMutedClass}`}>{diary.entryCount} pages · unlocked</span>
+              <span className={`block text-xs ${coverMutedClass}`}>{diary.entryCount} {diary.entryCount === 1 ? 'page' : 'pages'}</span>
             </div>
             <Feather size={56} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 opacity-[0.1]" />
           </div>
 
-          {/* Primary actions */}
-          <div className="grid gap-2 border border-stone-950/5 bg-white/70 p-3 shadow-inner">
+          <div className="space-y-3 border-b border-stone-900/10 pb-5">
+            <p className="text-sm font-medium text-stone-700">Writing style</p>
+            <div className="grid grid-cols-2 gap-2">
+              {diaryFonts.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={font === option.id}
+                  onClick={() => changeFont(option.id)}
+                  className={`min-h-14 rounded-sm border px-2 py-1.5 text-center transition-colors ${
+                    font === option.id ? 'border-stone-700 bg-white text-stone-950 shadow-sm' : 'border-stone-300/80 bg-[#faf9f5] text-stone-600 hover:border-stone-500'
+                  }`}
+                >
+                  <span className="block text-base leading-5" style={{ fontFamily: option.family }}>{option.sample}</span>
+                  <span className="block text-[11px] leading-4">{option.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <motion.button
+              whileTap={{ scale: 0.98 }}
+              onClick={() => save()}
+              className="col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-sm bg-stone-800 px-3 py-2.5 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+            >
+              <Save size={16} /> Save page
+            </motion.button>
+            <button
+              onClick={addTimestamp}
+              className="flex min-h-10 items-center justify-center gap-2 rounded-sm border border-stone-300 bg-white/80 px-2 py-2 text-xs text-stone-700 hover:bg-white"
+            >
+              <CalendarDays size={15} /> Add date
+            </button>
+            <button
+              onClick={() => fileRef.current?.click()}
+              disabled={processingSignature}
+              className="flex min-h-10 items-center justify-center gap-2 rounded-sm border border-stone-300 bg-white/80 px-2 py-2 text-xs text-stone-700 hover:bg-white disabled:opacity-60"
+            >
+              <Upload size={15} /> {processingSignature ? 'Adding…' : 'Add signature'}
+            </button>
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={(event) => uploadSignature(event.target.files?.[0])} />
+            <button
+              onClick={() => setShowStampPicker((current) => !current)}
+              className="col-span-2 flex min-h-10 items-center justify-center gap-2 rounded-sm border border-stone-300 bg-white/80 px-3 py-2 text-xs text-stone-700 hover:bg-white"
+            >
+              {activeStamp ? <activeStamp.icon size={15} className={activeStamp.text} /> : <Plus size={15} />}
+              {activeStamp ? `Stamp: ${activeStamp.label}` : 'Add a little stamp'}
+            </button>
+            {showStampPicker && (
+              <div className="col-span-2 grid grid-cols-2 gap-1.5 rounded-sm border border-stone-300 bg-white p-2">
+                {(Object.entries(stampConfig) as [StampType, typeof stampConfig[StampType]][]).map(([value, config]) => (
+                  <button key={value} onClick={() => setStamp(value)} className="flex items-center gap-2 rounded-sm px-2 py-2 text-left text-xs text-stone-700 hover:bg-stone-100">
+                    <config.icon size={14} className={config.text} /> {config.label}
+                  </button>
+                ))}
+                <button onClick={() => setStamp(undefined)} className="col-span-2 rounded-sm px-2 py-2 text-xs text-stone-500 hover:bg-stone-100">No stamp</button>
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-stone-900/10 pt-4">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-stone-700">Pages</span>
+              {!isToday && (
+                <button onClick={jumpToday} className="text-xs text-stone-500 underline decoration-stone-300 underline-offset-4 hover:text-stone-900">Today</button>
+              )}
+            </div>
+            <div className="mt-2 grid gap-1">
+              {dates.length ? (
+                dates.slice(-8).reverse().map((writtenDate) => {
+                  const active = writtenDate === date;
+                  return (
+                    <button
+                      key={writtenDate}
+                      onClick={() => {
+                        if (dirty) void save();
+                        setDate(writtenDate);
+                      }}
+                      className={`flex items-center gap-2 rounded-sm px-3 py-2 text-left text-sm transition-colors ${active ? 'bg-stone-800 text-white' : 'text-stone-700 hover:bg-white/80'}`}
+                    >
+                      <CircleDot size={12} className="shrink-0 opacity-60" />
+                      <span>{prettyDate(writtenDate)}</span>
+                    </button>
+                  );
+                })
+              ) : (
+                <small className="py-1 text-sm text-stone-500">Your saved pages will show up here.</small>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-auto grid gap-1 border-t border-stone-900/10 pt-3">
             <button
               onClick={onExit}
-              className="flex items-center gap-2 rounded px-3 py-2.5 text-left text-sm font-medium text-stone-700 transition-colors hover:bg-white"
+              className="flex items-center gap-2 rounded-sm px-3 py-2 text-left text-sm text-stone-600 transition-colors hover:bg-white/70"
             >
-              <LogOut size={16} className="stroke-[1.5] text-stone-500" /> Lock and exit
+              <LogOut size={15} /> Lock and leave
             </button>
             <button
               onClick={exportLocal}
-              className="flex items-center gap-2 rounded px-3 py-2.5 text-left text-sm font-medium text-stone-700 transition-colors hover:bg-white"
+              className="flex items-center gap-2 rounded-sm px-3 py-2 text-left text-sm text-stone-600 transition-colors hover:bg-white/70"
             >
-              <Download size={16} className="stroke-[1.5] text-stone-500" /> Export manifest
+              <Download size={15} /> Save a backup
             </button>
-          </div>
-
-          {/* Encryption reassurance card */}
-          <div className="border border-stone-950/5 bg-white/70 p-5 shadow-inner">
-            <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
-              <Lock size={13} className="stroke-[1.5]" /> Encrypted locally
-            </div>
-            <p className="mt-3 font-serif text-sm italic leading-relaxed text-stone-600">
-              This page is sealed before it ever touches storage — encrypted on this device, inside IndexedDB, before it's saved.
-            </p>
-          </div>
-
-          {/* Written dates ledger */}
-          <div className="border border-stone-950/5 bg-white/70 p-5 shadow-inner">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-stone-400">Written dates</span>
-              {!isToday && (
-                <button
-                  onClick={jumpToday}
-                  className="font-mono text-[10px] uppercase tracking-widest text-stone-500 underline decoration-stone-300 underline-offset-4 hover:text-stone-900"
-                >
-                  Today
-                </button>
-              )}
-            </div>
-            <div className="mt-3 grid gap-1.5">
-              {dates.length ? (
-                dates
-                  .slice(-8)
-                  .reverse()
-                  .map((writtenDate) => {
-                    const active = writtenDate === date;
-                    return (
-                      <button
-                        key={writtenDate}
-                        onClick={() => {
-                          if (dirty) void save();
-                          setDate(writtenDate);
-                        }}
-                        className={`flex items-center gap-2 rounded px-3 py-2 text-left text-sm transition-colors ${
-                          active ? 'bg-[#3c3732] text-stone-50' : 'text-stone-700 hover:bg-white'
-                        }`}
-                      >
-                        <CircleDot size={11} className="text-stone-300" />
-                        <span className="font-mono text-[13px] tracking-tight">{writtenDate}</span>
-                      </button>
-                    );
-                  })
-              ) : (
-                <small className="font-serif text-sm italic text-stone-500">No saved pages yet</small>
-              )}
-            </div>
           </div>
         </aside>
 
         {/* === RIGHT: the open page === */}
-        <section className="space-y-5">
+        <section className="flex min-w-0 flex-col gap-4 border border-stone-900/10 bg-[#fffdf7] p-4 shadow-[0_24px_70px_rgba(44,38,28,0.12)] sm:p-7 lg:rounded-r-md lg:border-l-2 lg:border-l-stone-300/70">
           {/* Date navigator */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border border-stone-950/5 bg-white/70 px-4 py-3 shadow-inner sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-900/10 px-1 pb-4 sm:px-2">
             <div className="inline-flex items-center gap-3 text-stone-700">
               <CalendarDays size={17} className="stroke-[1.5] text-stone-500" />
               <span className="text-sm font-medium tracking-tight">{prettyDate(date)}</span>
               {isToday && (
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest text-emerald-700">
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-700">
                   today
                 </span>
               )}
             </div>
             <div className="flex items-center gap-2">
               {dirty && (
-                <span className="mr-1 hidden font-mono text-[10px] uppercase tracking-widest text-amber-700 sm:inline">
+                <span className="mr-1 hidden text-xs text-amber-700 sm:inline">
                   unsaved
                 </span>
               )}
               <button
                 onClick={() => move(-1)}
                 title="Previous date"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-stone-950/10 bg-white text-stone-600 transition-colors hover:border-stone-950/30 hover:text-stone-950"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-300 bg-white text-stone-600 transition-colors hover:border-stone-500 hover:text-stone-950"
               >
                 <ChevronLeft size={18} className="stroke-[1.5]" />
               </button>
               <button
                 onClick={() => move(1)}
                 title="Next date"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-stone-950/10 bg-white text-stone-600 transition-colors hover:border-stone-950/30 hover:text-stone-950"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-300 bg-white text-stone-600 transition-colors hover:border-stone-500 hover:text-stone-950"
               >
                 <ChevronRight size={18} className="stroke-[1.5]" />
               </button>
@@ -374,7 +424,7 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
               key={date}
               custom={direction}
               style={pageBackground}
-              className="overflow-hidden border border-stone-950/10 shadow-[0_30px_90px_rgba(15,23,42,0.08)]"
+              className="flex min-h-[70vh] flex-1 flex-col overflow-hidden"
               initial={{ opacity: 0, rotateY: direction > 0 ? -24 : 24, x: direction > 0 ? 48 : -48 }}
               animate={{ opacity: 1, rotateY: 0, x: 0 }}
               exit={{ opacity: 0, rotateY: direction > 0 ? 24 : -24, x: direction > 0 ? -48 : 48 }}
@@ -387,131 +437,28 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
                   setDirty(true);
                 }}
                 placeholder="What happened today? Write anything you like..."
-                className="min-h-[380px] w-full resize-none border-0 bg-transparent px-6 py-10 font-serif text-lg leading-8 text-stone-950 outline-none placeholder:font-serif placeholder:italic placeholder:text-stone-400 sm:px-10 sm:py-12 sm:text-xl"
+                className="min-h-[58vh] w-full flex-1 resize-none border-0 bg-transparent px-7 py-12 text-lg leading-8 text-stone-950 outline-none placeholder:italic placeholder:text-stone-400 sm:px-12 sm:py-14 sm:text-xl"
+                style={{ fontFamily: diaryFonts.find((item) => item.id === font)?.family }}
               />
 
-              {/* Footer of the page: seal (optional) + timestamp/signature */}
-              <div className="flex flex-col gap-5 border-t border-stone-950/10 px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-                <div className="flex items-center gap-4">
-                  {/* Seal — a real wax-stamp look, shown only if one is chosen */}
-                  <div className="relative">
-                    {activeStamp ? (
-                      <button
-                        onClick={() => setShowStampPicker((current) => !current)}
-                        className={`flex h-20 w-20 shrink-0 items-center justify-center rounded-full ring-2 ${activeStamp.ring} ${activeStamp.bg} ${activeStamp.rotate} shadow-sm transition-transform hover:scale-105`}
-                        title="Change seal"
-                      >
-                        <span className="flex flex-col items-center gap-1">
-                          <activeStamp.icon size={20} className={activeStamp.text} />
-                          <span className={`font-mono text-[9px] font-bold uppercase tracking-wider ${activeStamp.text}`}>
-                            {activeStamp.label}
-                          </span>
-                        </span>
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => setShowStampPicker((current) => !current)}
-                        className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-stone-300 text-stone-400 transition-colors hover:border-stone-400 hover:text-stone-600"
-                        title="Add a seal"
-                      >
-                        <span className="flex flex-col items-center gap-1">
-                          <Plus size={18} />
-                          <span className="font-mono text-[8px] uppercase tracking-wider">No seal</span>
-                        </span>
-                      </button>
-                    )}
-
-                    {/* Seal picker popover */}
-                    <AnimatePresence>
-                      {showStampPicker && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 6, scale: 0.96 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                          transition={{ duration: 0.15 }}
-                          className="absolute bottom-full left-0 z-20 mb-3 flex flex-wrap gap-1.5 rounded-lg border border-stone-950/10 bg-white p-2.5 shadow-xl"
-                          style={{ width: 'max-content', maxWidth: '15rem' }}
-                        >
-                          {(Object.entries(stampConfig) as [StampType, typeof stampConfig[StampType]][]).map(([value, config]) => (
-                            <button
-                              key={value}
-                              onClick={() => setStamp(value)}
-                              className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-widest transition-all ${
-                                entry.stamp === value
-                                  ? `${config.ring} ring-2 ${config.bg} ${config.text}`
-                                  : 'border-stone-950/10 text-stone-500 hover:border-stone-950/30 hover:text-stone-800'
-                              }`}
-                            >
-                              <config.icon size={12} /> {config.label}
-                            </button>
-                          ))}
-                          <button
-                            onClick={() => setStamp(undefined)}
-                            className="flex items-center gap-1.5 rounded-full border border-dashed border-stone-300 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-widest text-stone-400 transition-colors hover:border-stone-400 hover:text-stone-600"
-                          >
-                            <X size={12} /> None
-                          </button>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-
-                  <div className="flex min-h-[70px] flex-col justify-end gap-2">
-                    {entry.timestamp ? (
-                      <span className="font-mono text-xs text-stone-600">{entry.timestamp}</span>
-                    ) : (
-                      <small className="font-serif text-xs italic text-stone-400">No timestamp</small>
-                    )}
-                    {entry.signature ? (
-                      <button onClick={() => setShowSignature(true)} className="group relative w-fit">
-                        <img src={entry.signature} alt="Uploaded signature" className="max-h-14 max-w-[200px] object-contain" />
-                        <span className="absolute -right-1 -top-1 hidden rounded-full bg-white p-0.5 shadow group-hover:block">
-                          <FileSignature size={12} className="text-stone-500" />
-                        </span>
-                      </button>
-                    ) : null}
-                  </div>
+              <div className="flex min-h-14 items-center justify-between gap-4 border-t border-stone-900/10 px-7 py-3 sm:px-12">
+                <div className="flex items-center gap-3 text-xs text-stone-500">
+                  {activeStamp && <span className={`flex items-center gap-1.5 ${activeStamp.text}`}><activeStamp.icon size={14} /> {activeStamp.label}</span>}
+                  {entry.timestamp && <span>{entry.timestamp}</span>}
                 </div>
+                {entry.signature && (
+                  <button onClick={() => setShowSignature(true)} className="group relative w-fit" aria-label="View signature">
+                    <img src={entry.signature} alt="Your signature" className="max-h-12 max-w-[180px] object-contain" />
+                    <span className="absolute -right-1 -top-1 hidden rounded-full bg-white p-0.5 shadow group-hover:block"><FileSignature size={12} className="text-stone-500" /></span>
+                  </button>
+                )}
               </div>
             </motion.article>
           </AnimatePresence>
 
-          {/* Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border border-stone-950/5 bg-white/70 p-4 shadow-inner">
-            <div className="flex flex-wrap gap-2.5">
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => save()}
-                className="flex items-center gap-2 rounded-r-xl rounded-l-md border-2 border-stone-950/10 bg-[#3c3732] px-4 py-2.5 text-sm font-normal text-stone-50 shadow-md transition-shadow hover:shadow-lg"
-              >
-                <Save size={16} className="stroke-[1.5]" /> Save encrypted
-              </motion.button>
-              <button
-                onClick={addTimestamp}
-                className="flex items-center gap-2 rounded border border-stone-950/15 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-950/40"
-              >
-                <CalendarDays size={16} className="stroke-[1.5]" /> Timestamp
-              </button>
-              <button
-                onClick={() => fileRef.current?.click()}
-                disabled={processingSignature}
-                className="flex items-center gap-2 rounded border border-stone-950/15 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-950/40 disabled:cursor-progress disabled:opacity-60"
-              >
-                <Upload size={16} className="stroke-[1.5]" /> {processingSignature ? 'Cleaning up…' : 'Signature'}
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={(event) => uploadSignature(event.target.files?.[0])}
-              />
-            </div>
-
-            <span className="font-mono text-xs text-stone-500">
-              {status || `${wordCount} words${savedAt ? ` · saved ${savedAt}` : ''}`}
-            </span>
+          <div className="flex items-center justify-between gap-3 px-2 text-xs text-stone-500">
+            <span>{status || `${wordCount} ${wordCount === 1 ? 'word' : 'words'}${savedAt ? ` · Saved ${savedAt}` : ''}`}</span>
+            {dirty && <span className="text-amber-700">Not saved yet</span>}
           </div>
         </section>
       </div>

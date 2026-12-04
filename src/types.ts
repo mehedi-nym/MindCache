@@ -15,6 +15,7 @@ export type ThemeId =
   | 'plum';
 
 export type StampType = 'sealed' | 'remembered' | 'private' | 'approved' | 'dream';
+export type DiaryFont = 'sans' | 'serif' | 'caveat' | 'kalam';
 
 // 2. New supporting unions for cover rendering — add these anywhere above `Theme`
 export type CoverStyle = 'gradient' | 'duotone' | 'pattern' | 'solid';
@@ -25,6 +26,7 @@ export type DiaryRecord = {
   id: string;
   name: string;
   themeId: ThemeId;
+  font?: DiaryFont;
   question: string;
   passwordSalt: string;
   passwordHash: string;
