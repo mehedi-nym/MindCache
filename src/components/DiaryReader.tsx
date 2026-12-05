@@ -386,14 +386,10 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
         <section className="flex min-w-0 flex-col gap-4 border border-stone-900/10 bg-[#fffdf7] p-4 shadow-[0_24px_70px_rgba(44,38,28,0.12)] sm:p-7 lg:rounded-r-md lg:border-l-2 lg:border-l-stone-300/70">
           {/* Date navigator */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-900/10 px-1 pb-4 sm:px-2">
-            <div className="inline-flex items-center gap-3 text-stone-700">
-              <CalendarDays size={17} className="stroke-[1.5] text-stone-500" />
-              <span className="text-sm font-medium tracking-tight">{prettyDate(date)}</span>
-              {isToday && (
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-700">
-                  today
-                </span>
-              )}
+            <div className="grid gap-1 text-stone-700">
+              <span className="text-xs text-stone-500">{diary.name}</span>
+              <span className="font-serif text-xl leading-tight sm:text-2xl">{prettyDate(date)}</span>
+              {isToday && <span className="text-xs text-emerald-700">Today</span>}
             </div>
             <div className="flex items-center gap-2">
               {dirty && (
