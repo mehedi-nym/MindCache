@@ -1,6 +1,6 @@
 import { motion, type Variants } from 'framer-motion';
 import { Lock, Sparkles, Feather, ShieldCheck, KeyRound, HelpCircle, Star, LayoutGrid, ChevronDown } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createDiaryDataKey, hashSecret, randomId, randomSalt, wrapDiaryDataKey } from '../crypto';
 import { saveDiary } from '../db';
 import {
@@ -46,8 +46,27 @@ const RECOVERY_QUESTIONS = [
   'What is your favorite comfort food?',
 ];
 
+const DIARY_NAME_SUGGESTIONS: Record<ThemeId, readonly string[]> = {
+  classic: ['Daylight', 'Dear Days', 'Little Life', 'Day by Day', 'Life Notes'],
+  love: ['Amorette', 'Heartlines', 'Dearest', 'Love Letters', 'Ever Yours'],
+  office: ['The Desk', 'Work Mode', 'Daily Brief', 'Mind at Work', 'The Edit'],
+  travel: ['Wanderlust', 'Elsewhere', 'Roam Notes', 'Postcards', 'Wayfarer'],
+  night: ['Moonlit', 'Afterglow', 'Midnight Muse', 'Quiet Hours', 'Nocturne'],
+  sunset: ['Golden Hour', 'Sunlit', 'Little Wins', 'Dayglow', 'Good Things'],
+  sage: ['Stillness', 'Slow Living', 'Serenity', 'Soft Days', 'Breathe'],
+  blush: ['Petal Notes', 'Dear Me', 'Rosy Days', 'Inner Bloom', 'Muse'],
+  ink: ['Unfiltered', 'Raw Pages', 'Deep Within', 'The Untold', 'Unspoken'],
+  citrus: ['Fresh Start', 'New Chapter', 'Daybreak', 'Bloom Ahead', 'Next Up'],
+  lagoon: ['Wonderland', 'Blue Sky', 'Wild Ideas', 'Daydreams', 'Imagine'],
+  stone: ['Keepsake', 'Fragments', 'Little Things', 'Memoir', 'Collected'],
+  plum: ['Afterthoughts', 'Velvet Hours', 'Last Light', 'The Epilogue', 'Midnight Notes'],
+};
+
 export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
   const [name, setName] = useState('');
+  const [nameWasEdited, setNameWasEdited] = useState(false);
+  const [nameIsLoading, setNameIsLoading] = useState(true);
+  const [suggestionNumber, setSuggestionNumber] = useState(0);
   const [password, setPassword] = useState('');
   const [question, setQuestion] = useState(RECOVERY_QUESTIONS[0]);
   const [answer, setAnswer] = useState('');
@@ -57,6 +76,25 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
   const [category, setCategory] = useState<ThemeCategory | 'all'>('all');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [favorites, setFavorites] = useState<string[]>(() => getFavoriteThemeIds());
+
+  useEffect(() => {
+    if (nameWasEdited) return;
+
+    setNameIsLoading(true);
+    const timer = window.setTimeout(() => {
+      const options = DIARY_NAME_SUGGESTIONS[themeId].filter((option) => option !== name);
+      const pool = options.length ? options : DIARY_NAME_SUGGESTIONS[themeId];
+      setName(pool[Math.floor(Math.random() * pool.length)]);
+      setNameIsLoading(false);
+    }, 850);
+
+    return () => window.clearTimeout(timer);
+  }, [themeId, suggestionNumber, nameWasEdited]);
+
+  const suggestAnotherName = () => {
+    setNameWasEdited(false);
+    setSuggestionNumber((current) => current + 1);
+  };
 
   const create = async () => {
     if (name.trim().length < 2 || password.length < 8 || answer.trim().length < 2) {
@@ -109,7 +147,7 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
 
   return (
     <motion.section
-      className="fixed inset-x-0 bottom-0 w-full overflow-hidden bg-[#fbfaf6] text-stone-900 select-none"
+      className="fixed inset-x-0 bottom-0 w-full overflow-y-auto bg-[#fbfaf6] text-stone-900 select-none lg:overflow-hidden"
       style={{ top: TOPBAR_OFFSET, height: `calc(100dvh - ${TOPBAR_OFFSET})` }}
       initial="hidden"
       animate="visible"
@@ -120,9 +158,9 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
       <div className="pointer-events-none absolute inset-0 opacity-40 [background-image:linear-gradient(rgba(41,37,36,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(41,37,36,0.035)_1px,transparent_1px)] [background-size:36px_36px]" />
 
       <div
-        className="relative z-10 mx-auto grid h-full w-full max-w-5xl grid-rows-[auto_1fr_auto]
-                   gap-[clamp(0.75rem,2vh,1.5rem)] px-5 sm:px-6 md:px-10
-                   py-[clamp(0.75rem,2.5vh,2rem)]"
+        className="relative z-10 mx-auto grid min-h-full w-full max-w-5xl grid-rows-[auto_auto_auto]
+                   gap-[clamp(1rem,2.5vh,1.75rem)] px-5 sm:px-6 md:px-10
+                   py-[clamp(0.75rem,2.5vh,2rem)] lg:h-full lg:grid-rows-[auto_1fr_auto]"
       >
         {/* --- HEADER --- */}
         <motion.header variants={elementVariants} className="flex items-center gap-4">
@@ -140,7 +178,7 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
         </motion.header>
 
         {/* --- MIDDLE --- */}
-        <motion.div variants={elementVariants} className="min-h-0 overflow-y-auto pr-1">
+        <motion.div variants={elementVariants} className="min-h-0 overflow-visible pr-0 lg:overflow-y-auto lg:pr-1">
           <div className="grid gap-[clamp(1rem,2.5vh,1.75rem)] lg:grid-cols-[1.3fr_1fr] lg:items-start lg:gap-10">
             {/* LEFT: theme selection as actual book spines on a shelf */}
             <div className="space-y-3">
@@ -255,23 +293,42 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
             </div>
 
             {/* RIGHT: the form */}
-            <div className="relative space-y-4 border border-stone-950/5 bg-white/70 p-5 shadow-inner sm:p-6">
-              <div className="absolute inset-y-5 left-6 w-[2px] border-l border-dashed bg-stone-950/10" />
-              <div className="space-y-4 pl-8">
-                <label className="grid gap-2">
-                  <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
-                    <Feather size={12} /> Diary name
-                  </span>
+            <div className="space-y-5 border border-stone-950/10 bg-[#fffefa] p-4 sm:p-6">
+              <div className="space-y-5">
+                <div className="grid gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="diary-name" className="flex items-center gap-2 text-sm font-medium text-stone-700">
+                      <Feather size={12} /> Diary name
+                    </label>
+                    <button
+                      type="button"
+                      onClick={suggestAnotherName}
+                      disabled={nameIsLoading}
+                      className="text-xs text-stone-600 underline decoration-stone-300 underline-offset-4 hover:text-stone-900 disabled:opacity-50"
+                    >
+                      Try another name
+                    </button>
+                  </div>
                   <input
+                    id="diary-name"
                     value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    placeholder="My diary, Work, The kids..."
-                    className="w-full border-b border-stone-950/15 bg-transparent py-2 font-serif text-base text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-950"
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      setNameWasEdited(true);
+                    }}
+                    disabled={nameIsLoading}
+                    placeholder={nameIsLoading ? 'AI is choosing a name for you…' : 'Give your diary a name'}
+                    className="w-full rounded-sm border border-stone-300 bg-white px-3 py-2.5 font-serif text-base text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-700 focus:ring-2 focus:ring-stone-200 disabled:opacity-60"
                   />
-                </label>
+                  <span className="flex min-h-5 items-center gap-2 text-xs text-stone-500" aria-live="polite">
+                    {nameIsLoading ? (
+                      <><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-stone-300 border-t-stone-700" /> AI is choosing a name for you…</>
+                    ) : nameWasEdited ? 'Your name, your choice. You can change it anytime.' : `A name idea for ${selectedTheme.name}. You can edit it.`}
+                  </span>
+                </div>
 
                 <label className="grid gap-2">
-                  <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
+                  <span className="flex items-center gap-2 text-sm font-medium text-stone-700">
                     <KeyRound size={12} /> Choose a password
                   </span>
                   <input
@@ -279,20 +336,20 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
                     onChange={(event) => setPassword(event.target.value)}
                     type="password"
                     placeholder="At least 8 characters"
-                    className="w-full border-b border-stone-950/15 bg-transparent py-2 font-serif text-base text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-950"
+                    className="w-full rounded-sm border border-stone-300 bg-white px-3 py-2.5 font-serif text-base text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-700 focus:ring-2 focus:ring-stone-200"
                   />
                 </label>
 
                 {/* Recovery question — fixed preset list, not free text */}
                 <label className="grid gap-2">
-                  <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
+                  <span className="flex items-center gap-2 text-sm font-medium text-stone-700">
                     <HelpCircle size={12} /> If you forget your password
                   </span>
                   <div className="relative">
                     <select
                       value={question}
                       onChange={(event) => setQuestion(event.target.value)}
-                      className="w-full appearance-none border-b border-stone-950/15 bg-transparent py-2 pr-6 font-serif text-base italic text-stone-700 outline-none transition-colors focus:border-stone-950"
+                      className="w-full appearance-none rounded-sm border border-stone-300 bg-white px-3 py-2.5 pr-8 font-serif text-base text-stone-700 outline-none transition-colors focus:border-stone-700 focus:ring-2 focus:ring-stone-200"
                     >
                       {RECOVERY_QUESTIONS.map((q) => (
                         <option key={q} value={q}>
@@ -305,20 +362,20 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
                 </label>
 
                 <label className="grid gap-2">
-                  <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
+                  <span className="flex items-center gap-2 text-sm font-medium text-stone-700">
                     <Lock size={12} /> Recovery answer
                   </span>
                   <input
                     value={answer}
                     onChange={(event) => setAnswer(event.target.value)}
                     placeholder="Your answer"
-                    className="w-full border-b border-stone-950/15 bg-transparent py-2 font-serif text-base text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-950"
+                    className="w-full rounded-sm border border-stone-300 bg-white px-3 py-2.5 font-serif text-base text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-700 focus:ring-2 focus:ring-stone-200"
                   />
                 </label>
               </div>
 
               {error && (
-                <p className="ml-8 border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+                <p className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
                   {error}
                 </p>
               )}
@@ -350,7 +407,7 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
             <motion.button
               type="button"
               onClick={create}
-              disabled={busy}
+              disabled={busy || nameIsLoading}
               whileHover={{ scale: busy ? 1 : 1.02 }}
               whileTap={{ scale: busy ? 1 : 0.98 }}
               className="flex items-center justify-center gap-2 rounded-r-xl rounded-l-md border-2 border-stone-950/10 bg-[#3c3732] px-6 py-2.5 text-sm font-normal text-stone-50 shadow-xl transition-opacity disabled:cursor-progress disabled:opacity-70"
