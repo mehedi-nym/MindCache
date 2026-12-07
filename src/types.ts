@@ -54,6 +54,8 @@ export type DiaryEntry = {
   body: string;
   timestamp?: string;
   stamp?: StampType;
+  stampLabel?: string;
+  stampEmoji?: string;
   signature?: string;
 };
 

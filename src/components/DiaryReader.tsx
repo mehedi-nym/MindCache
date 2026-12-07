@@ -18,6 +18,7 @@ import {
   BadgeCheck,
   Moon,
   Plus,
+  Smile,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -48,6 +49,22 @@ const stampConfig: Record<StampType, { label: string; icon: LucideIcon; ring: st
   approved: { label: 'Approved', icon: BadgeCheck, ring: 'ring-sky-800/25', bg: 'bg-sky-50', text: 'text-sky-900', rotate: 'rotate-3' },
   dream: { label: 'Dream', icon: Moon, ring: 'ring-fuchsia-800/25', bg: 'bg-fuchsia-50', text: 'text-fuchsia-900', rotate: '-rotate-1' },
 };
+
+const stampEmojiLibrary = ['❤️', '💛', '💚', '💙', '💜', '⭐', '🌙', '☀️', '🌈', '🍀', '🌸', '🌻', '🌿', '🍃', '🦋', '🐝', '🐾', '☕', '🍰', '🎂', '🎉', '🎈', '🎁', '📚', '✏️', '📝', '💌', '💡', '🏠', '🌍', '✈️', '🏖️', '💪', '🙏', '😊', '✨', '🔥', '✅', '💭', '🔒'];
+type CustomStamp = { label: string; emoji: string };
+const customStampsKey = (diaryId: string) => `mindcache:stamps:${diaryId}`;
+
+function loadCustomStamps(diaryId: string): CustomStamp[] {
+  try {
+    const stored = localStorage.getItem(customStampsKey(diaryId));
+    const parsed: unknown = stored ? JSON.parse(stored) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((stamp): stamp is CustomStamp => Boolean(stamp && typeof stamp.label === 'string' && typeof stamp.emoji === 'string'))
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 // Strips a near-white/near-corner background out of an uploaded signature image,
 // so it sits on the page like real ink instead of a white sticker.
@@ -106,6 +123,9 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
   const [showSignature, setShowSignature] = useState(false);
   const [processingSignature, setProcessingSignature] = useState(false);
   const [showStampPicker, setShowStampPicker] = useState(false);
+  const [customStamps, setCustomStamps] = useState<CustomStamp[]>(() => loadCustomStamps(diary.id));
+  const [newStampLabel, setNewStampLabel] = useState('');
+  const [newStampEmoji, setNewStampEmoji] = useState('⭐');
   const fileRef = useRef<HTMLInputElement | null>(null);
   const theme = themes.find((item) => item.id === diary.themeId) ?? themes[0];
   const coverTextClass = theme.textColor === 'dark' ? 'text-stone-900' : 'text-white';
@@ -204,9 +224,26 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
   };
 
   const setStamp = (value: StampType | undefined) => {
-    setEntry((current) => ({ ...current, stamp: value }));
+    setEntry((current) => ({ ...current, stamp: value, stampLabel: undefined, stampEmoji: undefined }));
     setDirty(true);
     setShowStampPicker(false);
+  };
+
+  const chooseCustomStamp = (stamp: CustomStamp) => {
+    setEntry((current) => ({ ...current, stamp: undefined, stampLabel: stamp.label, stampEmoji: stamp.emoji }));
+    setDirty(true);
+    setShowStampPicker(false);
+  };
+
+  const createCustomStamp = () => {
+    const label = newStampLabel.trim();
+    if (!label) return;
+    const stamp = { label, emoji: newStampEmoji };
+    const next = [stamp, ...customStamps.filter((item) => !(item.label.toLowerCase() === label.toLowerCase() && item.emoji === newStampEmoji))];
+    setCustomStamps(next);
+    localStorage.setItem(customStampsKey(diary.id), JSON.stringify(next));
+    chooseCustomStamp(stamp);
+    setNewStampLabel('');
   };
 
   const changeFont = (value: DiaryFont) => {
@@ -232,6 +269,7 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
   const wordCount = useMemo(() => entry.body.trim().split(/\s+/).filter(Boolean).length, [entry.body]);
   const isToday = date === todayKey();
   const activeStamp = entry.stamp ? stampConfig[entry.stamp] : null;
+  const activeStampLabel = entry.stampLabel || activeStamp?.label;
 
   const pagePaper: Record<ThemeId, string> = {
     classic: '#fffdf7', love: '#fff8f8', office: '#f7fafb', travel: '#f8fbf5', night: '#f8f8fb',
@@ -320,17 +358,48 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
               onClick={() => setShowStampPicker((current) => !current)}
               className="col-span-2 flex min-h-10 items-center justify-center gap-2 rounded-sm border border-stone-300 bg-white/80 px-3 py-2 text-xs text-stone-700 hover:bg-white"
             >
-              {activeStamp ? <activeStamp.icon size={15} className={activeStamp.text} /> : <Plus size={15} />}
-              {activeStamp ? `Stamp: ${activeStamp.label}` : 'Add a little stamp'}
+              {entry.stampEmoji ? <span aria-hidden="true">{entry.stampEmoji}</span> : activeStamp ? <activeStamp.icon size={15} className={activeStamp.text} /> : <Plus size={15} />}
+              {activeStampLabel ? `Stamp: ${activeStampLabel}` : 'Add a little stamp'}
             </button>
             {showStampPicker && (
-              <div className="col-span-2 grid grid-cols-2 gap-1.5 rounded-sm border border-stone-300 bg-white p-2">
-                {(Object.entries(stampConfig) as [StampType, typeof stampConfig[StampType]][]).map(([value, config]) => (
-                  <button key={value} onClick={() => setStamp(value)} className="flex items-center gap-2 rounded-sm px-2 py-2 text-left text-xs text-stone-700 hover:bg-stone-100">
-                    <config.icon size={14} className={config.text} /> {config.label}
-                  </button>
-                ))}
-                <button onClick={() => setStamp(undefined)} className="col-span-2 rounded-sm px-2 py-2 text-xs text-stone-500 hover:bg-stone-100">No stamp</button>
+              <div className="col-span-2 grid gap-3 rounded-sm border border-stone-300 bg-white p-3">
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(Object.entries(stampConfig) as [StampType, typeof stampConfig[StampType]][]).map(([value, config]) => (
+                    <button key={value} onClick={() => setStamp(value)} className="flex items-center gap-2 rounded-sm px-2 py-2 text-left text-xs text-stone-700 hover:bg-stone-100">
+                      <config.icon size={14} className={config.text} /> {config.label}
+                    </button>
+                  ))}
+                </div>
+                {customStamps.length > 0 && (
+                  <div className="border-t border-stone-200 pt-2">
+                    <p className="mb-1.5 text-xs font-medium text-stone-600">Your stamps</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {customStamps.map((stamp, index) => (
+                        <button key={`${stamp.label}-${stamp.emoji}-${index}`} onClick={() => chooseCustomStamp(stamp)} className="flex items-center gap-1.5 rounded-sm border border-stone-200 px-2 py-1.5 text-xs text-stone-700 hover:bg-stone-100">
+                          <span aria-hidden="true">{stamp.emoji}</span>{stamp.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="grid gap-2 border-t border-stone-200 pt-2">
+                  <label className="text-xs font-medium text-stone-600" htmlFor="custom-stamp-label">Make a stamp</label>
+                  <div className="flex gap-2">
+                    <input id="custom-stamp-label" value={newStampLabel} maxLength={24} onChange={(event) => setNewStampLabel(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); createCustomStamp(); } }} placeholder="Write a short label" className="min-w-0 flex-1 rounded-sm border border-stone-300 px-2 py-2 text-xs text-stone-800 outline-none focus:border-stone-600" />
+                    <button type="button" onClick={createCustomStamp} disabled={!newStampLabel.trim()} className="rounded-sm bg-stone-800 px-3 text-xs text-white disabled:opacity-40">Add</button>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Smile size={14} className="mr-1 text-stone-500" />
+                    <div className="grid grid-cols-8 gap-1">
+                      {stampEmojiLibrary.map((emoji) => (
+                        <button key={emoji} type="button" aria-label={`Choose ${emoji}`} aria-pressed={newStampEmoji === emoji} onClick={() => setNewStampEmoji(emoji)} className={`flex h-7 w-7 items-center justify-center rounded-sm text-base hover:bg-stone-100 ${newStampEmoji === emoji ? 'bg-stone-200 ring-1 ring-stone-500' : ''}`}>
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <button onClick={() => setStamp(undefined)} className="border-t border-stone-200 pt-2 text-left text-xs text-stone-500 hover:text-stone-800">Remove stamp from this page</button>
               </div>
             )}
           </div>
@@ -439,7 +508,7 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
 
               <div className="flex min-h-14 items-center justify-between gap-4 border-t border-stone-900/10 px-7 py-3 sm:px-12">
                 <div className="flex items-center gap-3 text-xs text-stone-500">
-                  {activeStamp && <span className={`flex items-center gap-1.5 ${activeStamp.text}`}><activeStamp.icon size={14} /> {activeStamp.label}</span>}
+                  {activeStampLabel && <span className={`flex items-center gap-1.5 ${activeStamp?.text ?? 'text-stone-700'}`}>{entry.stampEmoji ? <span>{entry.stampEmoji}</span> : activeStamp && <activeStamp.icon size={14} />} {activeStampLabel}</span>}
                   {entry.timestamp && <span>{entry.timestamp}</span>}
                 </div>
                 {entry.signature && (
