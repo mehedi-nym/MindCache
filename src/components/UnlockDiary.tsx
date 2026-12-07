@@ -90,7 +90,7 @@ export function UnlockDiary({ diary, notice, onBack, onRecover, onUnlocked }: Un
             {/* LEFT: the physical diary object, now with its real cover design */}
             <div className="mx-auto w-full max-w-[clamp(11rem,26vh,17rem)] lg:mx-0">
               <div
-                className={`relative flex h-[clamp(14rem,38vh,22rem)] w-full flex-col justify-between overflow-hidden rounded-l-md rounded-r-xl border-2 border-black/10 p-[clamp(1rem,2.2vh,1.5rem)] shadow-xl ${textClass}`}
+                className={`mc-cover relative flex h-[clamp(14rem,38vh,22rem)] w-full flex-col justify-between overflow-hidden rounded-l-md rounded-r-xl border-2 border-black/10 p-[clamp(1rem,2.2vh,1.5rem)] shadow-xl ${textClass}`}
                 style={{ background: coverBackground(theme) }}
               >
                 {/* spine edge shading, matching the home shelf cards and create-diary swatches */}

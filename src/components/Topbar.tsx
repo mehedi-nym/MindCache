@@ -1,12 +1,14 @@
-import { BookOpen, Home, Plus } from 'lucide-react';
+import { BookOpen, Home, Moon, Plus, Sun } from 'lucide-react';
 
 type TopbarProps = {
   onHome: () => void;
   onCreate: () => void;
   isInsideDiary: boolean;
+  darkMode: boolean;
+  onToggleDarkMode: () => void;
 };
 
-export function Topbar({ onHome, onCreate, isInsideDiary }: TopbarProps) {
+export function Topbar({ onHome, onCreate, isInsideDiary, darkMode, onToggleDarkMode }: TopbarProps) {
   return (
     <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-stone-950/10 bg-[#fbfaf6]/86 px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-10">
       {/* --- WORDMARK: brass plaque badge, matches home/create header --- */}
@@ -28,6 +30,14 @@ export function Topbar({ onHome, onCreate, isInsideDiary }: TopbarProps) {
 
       {/* --- NAV: icon ring + dark slab CTA, matches "Begin a fresh spine" button --- */}
       <nav className="flex items-center gap-3">
+        <button
+          onClick={onToggleDarkMode}
+          title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-950/10 bg-white text-stone-600 shadow-sm transition-colors hover:border-stone-950/30 hover:text-stone-950"
+        >
+          {darkMode ? <Sun size={17} /> : <Moon size={17} />}
+        </button>
         <button
           onClick={onHome}
           title="Home"

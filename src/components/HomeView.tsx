@@ -108,7 +108,7 @@ export function HomeView({ diaries, onCreate, onOpen }: HomeViewProps) {
                   key={diary.id}
                   onClick={() => onOpen(diary)}
                   whileHover={{ y: -3 }}
-                  className={`group relative flex min-h-[clamp(7rem,18vh,10rem)] flex-col justify-between overflow-hidden rounded-l-[3px] rounded-r-lg border-2 border-black/10 p-4 text-left shadow-md transition-all duration-200 hover:shadow-lg ${textClass}`}
+                  className={`mc-cover group relative flex min-h-[clamp(7rem,18vh,10rem)] flex-col justify-between overflow-hidden rounded-l-[3px] rounded-r-lg border-2 border-black/10 p-4 text-left shadow-md transition-all duration-200 hover:shadow-lg ${textClass}`}
                   style={{ background: coverBackground(theme) }}
                 >
                   {/* spine edge shading, same as the create-diary swatches */}

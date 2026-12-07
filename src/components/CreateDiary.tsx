@@ -237,7 +237,7 @@ export function CreateDiary({ onCancel, onCreated }: CreateDiaryProps) {
                       >
                         {/* The book spine itself */}
                         <div
-                          className={`relative flex aspect-[3/4] w-full flex-col justify-between overflow-hidden rounded-l-[3px] rounded-r-lg border-2 border-black/10 p-2.5 shadow-md ${textClass}`}
+                          className={`mc-cover relative flex aspect-[3/4] w-full flex-col justify-between overflow-hidden rounded-l-[3px] rounded-r-lg border-2 border-black/10 p-2.5 shadow-md ${textClass}`}
                           style={{ background: coverBackground(theme) }}
                         >
                           {/* spine edge shading */}

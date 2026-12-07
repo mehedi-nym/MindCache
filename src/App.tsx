@@ -63,6 +63,13 @@ function App() {
   const [diaries, setDiaries] = useState<DiaryRecord[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [notice, setNotice] = useState('');
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      return localStorage.getItem('mindcache:color-mode') === 'dark';
+    } catch {
+      return false;
+    }
+  });
 
   const refresh = async () => setDiaries(await listDiaries());
   const selectedDiary =
@@ -78,6 +85,17 @@ function App() {
   useEffect(() => {
     void refresh();
   }, []);
+
+  useEffect(() => {
+    const mode = darkMode ? 'dark' : 'light';
+    document.documentElement.dataset.theme = mode;
+    document.documentElement.style.colorScheme = mode;
+    try {
+      localStorage.setItem('mindcache:color-mode', mode);
+    } catch {
+      // Keep the selected theme for this session when storage is unavailable.
+    }
+  }, [darkMode]);
 
   useEffect(() => {
     const syncRoute = () => setRoute(parseRoute(window.location.pathname));
@@ -106,6 +124,8 @@ function App() {
           navigate('/create');
         }}
         isInsideDiary={route.page === 'diary'}
+        darkMode={darkMode}
+        onToggleDarkMode={() => setDarkMode((current) => !current)}
       />
 
       <AnimatePresence mode="wait">
@@ -159,7 +179,7 @@ function App() {
         )}
 
         {route.page === 'diary' && selectedDiary && session?.diary.id === selectedDiary.id && (
-          <DiaryReader key={session.diary.id} session={session} onExit={returnHome} />
+          <DiaryReader key={session.diary.id} session={session} onExit={returnHome} isDarkMode={darkMode} />
         )}
 
         {'slug' in route && diaries.length > 0 && !selectedDiary && (

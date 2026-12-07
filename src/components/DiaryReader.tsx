@@ -30,6 +30,7 @@ import type { DiaryEntry, DiaryFont, DiaryRecord, StampType, ThemeId } from '../
 type DiaryReaderProps = {
   session: { diary: DiaryRecord; key: CryptoKey };
   onExit: () => void;
+  isDarkMode: boolean;
 };
 
 // Seals are now optional — a fresh page starts with no seal at all.
@@ -110,7 +111,7 @@ function stripSignatureBackground(dataUrl: string): Promise<string> {
   });
 }
 
-export function DiaryReader({ session, onExit }: DiaryReaderProps) {
+export function DiaryReader({ session, onExit, isDarkMode }: DiaryReaderProps) {
   const { diary, key } = session;
   const [date, setDate] = useState(todayKey());
   const [entry, setEntry] = useState<DiaryEntry>(emptyEntry);
@@ -276,10 +277,13 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
     sunset: '#fff9f0', sage: '#f8faf4', blush: '#fff7f8', ink: '#f7f7f6', citrus: '#fffdf1',
     lagoon: '#f3fafb', stone: '#faf9f6', plum: '#fbf7fa',
   };
+  const darkPagePaper: Record<ThemeId, string> = {
+    classic: '#292a24', love: '#302629', office: '#252b2e', travel: '#252c27', night: '#282831',
+    sunset: '#302923', sage: '#292d25', blush: '#302729', ink: '#252525', citrus: '#302e22',
+    lagoon: '#232c2e', stone: '#2b2a27', plum: '#2d252d',
+  };
   const pageBackground = {
-    backgroundImage: `linear-gradient(90deg, ${theme.accent}18 0 42px, transparent 42px), repeating-linear-gradient(${
-      pagePaper[theme.id]
-    } 0 31px, rgba(90,80,65,0.12) 32px)`,
+    backgroundImage: `linear-gradient(90deg, ${theme.accent}24 0 42px, transparent 42px), repeating-linear-gradient(${isDarkMode ? darkPagePaper[theme.id] : pagePaper[theme.id]} 0 31px, ${isDarkMode ? 'rgba(255,255,255,0.09)' : 'rgba(90,80,65,0.12)'} 32px)`,
   };
 
   return (
@@ -296,7 +300,7 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
         <aside className="relative flex flex-col gap-5 border-b border-stone-900/10 bg-[#f1eee5] p-4 sm:p-6 lg:border-b-0 lg:border-r-0 lg:shadow-[inset_-12px_0_18px_-16px_rgba(50,40,25,0.7)]">
           {/* The book, now rendered with its real cover — gradient/duotone/pattern */}
           <div
-            className={`relative flex min-h-[170px] flex-col justify-between overflow-hidden rounded-l-sm rounded-r-lg border border-black/15 p-5 shadow-md ${coverTextClass}`}
+            className={`mc-cover relative flex min-h-[170px] flex-col justify-between overflow-hidden rounded-l-sm rounded-r-lg border border-black/15 p-5 shadow-md ${coverTextClass}`}
             style={{ background: coverBackground(theme) }}
           >
             <div className="pointer-events-none absolute inset-y-0 left-0 w-2.5 bg-black/15" />
@@ -502,7 +506,7 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
                   setDirty(true);
                 }}
                 placeholder="What happened today? Write anything you like..."
-                className="min-h-[58vh] w-full flex-1 resize-none border-0 bg-transparent px-7 py-12 text-lg leading-8 text-stone-950 outline-none placeholder:italic placeholder:text-stone-400 sm:px-12 sm:py-14 sm:text-xl"
+                className="diary-writing-text min-h-[58vh] w-full flex-1 resize-none border-0 bg-transparent px-7 py-12 text-lg leading-8 text-stone-950 outline-none placeholder:italic placeholder:text-stone-400 sm:px-12 sm:py-14 sm:text-xl"
                 style={{ fontFamily: diaryFonts.find((item) => item.id === font)?.family }}
               />
 
