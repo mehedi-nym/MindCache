@@ -254,8 +254,8 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
       <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(135deg,#f7f6f0_0%,#eeeee7_100%)]" />
       <div className="pointer-events-none fixed inset-0 opacity-40 [background-image:linear-gradient(rgba(41,37,36,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(41,37,36,0.035)_1px,transparent_1px)] [background-size:36px_36px]" />
 
-      <div className="relative z-10 mx-auto grid max-w-[1320px] grid-cols-1 gap-0 px-3 py-4 sm:px-6 lg:grid-cols-[310px_minmax(0,1fr)] lg:px-10 lg:py-8">
-        <aside className="relative flex flex-col gap-5 border border-stone-900/10 bg-[#f1eee5] p-4 shadow-[0_24px_70px_rgba(44,38,28,0.12)] sm:p-6 lg:rounded-l-md lg:border-r-0">
+      <div className="relative z-10 mx-auto grid max-w-[1320px] grid-cols-1 gap-0 overflow-hidden rounded-md border border-stone-900/10 px-3 py-4 shadow-[0_18px_45px_rgba(44,38,28,0.12)] sm:px-6 lg:grid-cols-[310px_minmax(0,1fr)] lg:px-0 lg:py-0 lg:shadow-[0_30px_80px_rgba(44,38,28,0.2)]">
+        <aside className="relative flex flex-col gap-5 border-b border-stone-900/10 bg-[#f1eee5] p-4 sm:p-6 lg:border-b-0 lg:border-r-0 lg:shadow-[inset_-12px_0_18px_-16px_rgba(50,40,25,0.7)]">
           {/* The book, now rendered with its real cover — gradient/duotone/pattern */}
           <div
             className={`relative flex min-h-[170px] flex-col justify-between overflow-hidden rounded-l-sm rounded-r-lg border border-black/15 p-5 shadow-md ${coverTextClass}`}
@@ -383,7 +383,7 @@ export function DiaryReader({ session, onExit }: DiaryReaderProps) {
         </aside>
 
         {/* === RIGHT: the open page === */}
-        <section className="flex min-w-0 flex-col gap-4 border border-stone-900/10 bg-[#fffdf7] p-4 shadow-[0_24px_70px_rgba(44,38,28,0.12)] sm:p-7 lg:rounded-r-md lg:border-l-2 lg:border-l-stone-300/70">
+        <section className="flex min-w-0 flex-col gap-4 border-x border-stone-900/10 bg-[#fffdf7] p-4 sm:p-7 lg:border-y-0 lg:border-l-2 lg:border-l-stone-300/70 lg:border-r-0 lg:shadow-[inset_12px_0_18px_-16px_rgba(50,40,25,0.7)]">
           {/* Date navigator */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-900/10 px-1 pb-4 sm:px-2">
             <div className="grid gap-1 text-stone-700">
